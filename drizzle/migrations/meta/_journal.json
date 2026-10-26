@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793043706622,
+      "tag": "0000_pdv_products_sales_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793043765834,
+      "tag": "0001_pdv_create_sale_rpc",
+      "breakpoints": true
+    }
+  ]
+}

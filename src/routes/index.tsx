@@ -1,7 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { Beer, Wine, GlassWater, Snowflake, Zap, ShoppingCart, Plus, Minus, X, Clock, MapPin } from "lucide-react";
 import fachada from "@/assets/fachada.jpg.asset.json";
+import { listProducts } from "@/lib/pdv.functions";
+
+const productsQueryOptions = queryOptions({
+  queryKey: ["products"],
+  queryFn: () => listProducts(),
+});
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -12,55 +19,53 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: "Cervejas, destilados, energéticos e gelo entregues rapidinho." },
     ],
   }),
+  loader: ({ context }) => context.queryClient.ensureQueryData(productsQueryOptions),
   component: Index,
 });
 
 // TODO: trocar pelo WhatsApp real da adega
 const WHATSAPP = "5511999999999";
 
-type Cat = "Cervejas" | "Destilados" | "Vinhos" | "Energéticos" | "Sem álcool" | "Gelo";
-const cats: { name: Cat; icon: typeof Beer }[] = [
-  { name: "Cervejas", icon: Beer },
-  { name: "Destilados", icon: GlassWater },
-  { name: "Vinhos", icon: Wine },
-  { name: "Energéticos", icon: Zap },
-  { name: "Sem álcool", icon: GlassWater },
-  { name: "Gelo", icon: Snowflake },
-];
+const catIcons: Record<string, typeof Beer> = {
+  Cervejas: Beer,
+  Destilados: GlassWater,
+  Vinhos: Wine,
+  "Energéticos": Zap,
+  "Sem álcool": GlassWater,
+  Gelo: Snowflake,
+};
 
-const products: { id: number; name: string; desc: string; price: number; cat: Cat }[] = [
-  { id: 1, name: "Brahma Duplo Malte", desc: "Lata 350ml", price: 4.49, cat: "Cervejas" },
-  { id: 2, name: "Heineken", desc: "Long neck 330ml", price: 7.99, cat: "Cervejas" },
-  { id: 3, name: "Skol", desc: "Pack 12 latas 350ml", price: 39.9, cat: "Cervejas" },
-  { id: 4, name: "Spaten", desc: "Lata 350ml", price: 4.99, cat: "Cervejas" },
-  { id: 5, name: "Smirnoff", desc: "Vodka 998ml", price: 44.9, cat: "Destilados" },
-  { id: 6, name: "Johnnie Walker Red", desc: "Whisky 1L", price: 109.9, cat: "Destilados" },
-  { id: 7, name: "Gin Tanqueray", desc: "750ml", price: 129.9, cat: "Destilados" },
-  { id: 8, name: "Vinho Tinto Suave", desc: "Garrafa 750ml", price: 29.9, cat: "Vinhos" },
-  { id: 9, name: "Red Bull", desc: "Lata 250ml", price: 9.99, cat: "Energéticos" },
-  { id: 10, name: "Monster", desc: "Lata 473ml", price: 10.99, cat: "Energéticos" },
-  { id: 11, name: "Coca-Cola", desc: "Garrafa 2L", price: 11.99, cat: "Sem álcool" },
-  { id: 12, name: "Água com gás", desc: "500ml", price: 3.5, cat: "Sem álcool" },
-  { id: 13, name: "Gelo em cubo", desc: "Saco 5kg", price: 14.9, cat: "Gelo" },
-  { id: 14, name: "Gelo de coco", desc: "Pacote 10un", price: 12.0, cat: "Gelo" },
-];
+type Product = {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+};
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function Index() {
-  const [cat, setCat] = useState<Cat | "Todos">("Todos");
-  const [cart, setCart] = useState<Record<number, number>>({});
+  const { data: products } = useSuspenseQuery(productsQueryOptions);
+  const [cat, setCat] = useState<string | "Todos">("Todos");
+  const [cart, setCart] = useState<Record<string, number>>({});
   const [open, setOpen] = useState(false);
 
-  const list = cat === "Todos" ? products : products.filter((p) => p.cat === cat);
+  const categories = useMemo(() => Array.from(new Set(products.map((p) => p.category))), [products]);
+  const chips: { name: string; icon: typeof Beer }[] = [
+    { name: "Todos", icon: Zap },
+    ...categories.map((c) => ({ name: c, icon: catIcons[c] ?? GlassWater })),
+  ];
+
+  const list = cat === "Todos" ? products : products.filter((p) => p.category === cat);
   const items = useMemo(
     () => products.filter((p) => cart[p.id]).map((p) => ({ ...p, qty: cart[p.id] ?? 0 })),
-    [cart],
+    [cart, products],
   );
   const total = items.reduce((s, i) => s + i.price * i.qty, 0);
   const count = items.reduce((s, i) => s + i.qty, 0);
 
-  const change = (id: number, d: number) =>
+  const change = (id: string, d: number) =>
     setCart((c) => {
       const q = (c[id] ?? 0) + d;
       const n = { ...c };
@@ -72,7 +77,7 @@ function Index() {
   const checkout = () => {
     const msg =
       "Olá! Quero fazer um pedido:\n" +
-      items.map((i) => `${i.qty}x ${i.name} (${i.desc}) - ${brl(i.price * i.qty)}`).join("\n") +
+      items.map((i) => `${i.qty}x ${i.name} (${i.description}) - ${brl(i.price * i.qty)}`).join("\n") +
       `\n\nTotal: ${brl(total)}`;
     window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`, "_blank");
   };
@@ -131,7 +136,7 @@ function Index() {
       <section id="cardapio" className="mx-auto max-w-6xl px-5 pb-24">
         <h2 className="text-2xl font-extrabold md:text-3xl">Cardápio</h2>
         <div className="mt-6 flex gap-3 overflow-x-auto pb-2">
-          {[{ name: "Todos" as const, icon: Zap }, ...cats].map(({ name, icon: Icon }) => (
+          {chips.map(({ name, icon: Icon }) => (
             <button
               key={name}
               onClick={() => setCat(name)}
@@ -146,7 +151,7 @@ function Index() {
 
         <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {list.map((p) => {
-            const Icon = cats.find((c) => c.name === p.cat)!.icon;
+            const Icon = catIcons[p.category] ?? GlassWater;
             const q = cart[p.id] ?? 0;
             return (
               <div key={p.id} className="flex flex-col rounded-2xl border bg-card p-4 transition hover:border-primary">
@@ -154,7 +159,7 @@ function Index() {
                   <Icon className="h-14 w-14 text-primary" />
                 </div>
                 <h3 className="mt-4 font-sans text-base font-bold">{p.name}</h3>
-                <p className="text-sm text-muted-foreground">{p.desc}</p>
+                <p className="text-sm text-muted-foreground">{p.description}</p>
                 <div className="mt-auto flex items-center justify-between pt-4">
                   <span className="text-lg font-bold">{brl(p.price)}</span>
                   {q === 0 ? (
@@ -177,6 +182,11 @@ function Index() {
 
       <footer className="border-t py-8 text-center text-sm text-muted-foreground">
         Willian Adega Elétrica · Venda proibida para menores de 18 anos · Beba com moderação
+        <div className="mt-2">
+          <Link to="/auth" className="underline decoration-dotted underline-offset-4 hover:text-foreground">
+            Acesso do caixa
+          </Link>
+        </div>
       </footer>
 
       {open && (
@@ -192,7 +202,7 @@ function Index() {
                 <div key={i.id} className="flex items-center justify-between gap-3">
                   <div>
                     <p className="font-semibold">{i.name}</p>
-                    <p className="text-sm text-muted-foreground">{brl(i.price)} · {i.desc}</p>
+                    <p className="text-sm text-muted-foreground">{brl(i.price)} · {i.description}</p>
                   </div>
                   <div className="flex items-center gap-2 rounded-full bg-secondary px-1">
                     <button onClick={() => change(i.id, -1)} className="grid h-7 w-7 place-items-center"><Minus className="h-4 w-4" /></button>
