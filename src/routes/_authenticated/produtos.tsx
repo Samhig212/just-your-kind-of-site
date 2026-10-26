@@ -180,14 +180,14 @@ function ProductForm({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onSubmit({
-      id: initial?.id,
+    const base = {
       name,
       description,
       price: Number(price.replace(",", ".")),
       category,
       active,
-    });
+    };
+    onSubmit(initial?.id ? { ...base, id: initial.id } : base);
   };
 
   return (
