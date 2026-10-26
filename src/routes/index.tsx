@@ -54,7 +54,7 @@ function Index() {
 
   const list = cat === "Todos" ? products : products.filter((p) => p.cat === cat);
   const items = useMemo(
-    () => products.filter((p) => cart[p.id]).map((p) => ({ ...p, qty: cart[p.id] })),
+    () => products.filter((p) => cart[p.id]).map((p) => ({ ...p, qty: cart[p.id] ?? 0 })),
     [cart],
   );
   const total = items.reduce((s, i) => s + i.price * i.qty, 0);
