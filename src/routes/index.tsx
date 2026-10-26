@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Beer, Wine, GlassWater, Snowflake, Zap, ShoppingCart, Plus, Minus, X, Clock, MapPin } from "lucide-react";
-import hero from "@/assets/hero.jpg";
+import fachada from "@/assets/fachada.jpg.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Wilian Adega Elétrica — Bebida gelada na sua porta" },
-      { name: "description", content: "Cervejas, destilados, energéticos e gelo entregues rapidinho. Peça pelo site da Wilian Adega Elétrica." },
-      { property: "og:title", content: "Wilian Adega Elétrica — Bebida gelada na sua porta" },
+      { title: "Willian Adega Elétrica — Bebida gelada na sua porta" },
+      { name: "description", content: "Cervejas, destilados, energéticos e gelo entregues rapidinho. Peça pelo site da Willian Adega Elétrica." },
+      { property: "og:title", content: "Willian Adega Elétrica — Bebida gelada na sua porta" },
       { property: "og:description", content: "Cervejas, destilados, energéticos e gelo entregues rapidinho." },
     ],
   }),
@@ -82,9 +82,9 @@ function Index() {
       <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <div className="flex items-center gap-2">
-            <Zap className="h-6 w-6 text-primary" fill="currentColor" />
+            <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-lg text-foreground">W</span>
             <span className="font-display text-sm font-extrabold tracking-tight sm:text-base">
-              WILIAN <span className="text-electric">ADEGA ELÉTRICA</span>
+              WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
             </span>
           </div>
           <button
@@ -124,7 +124,7 @@ function Index() {
         </div>
         <div className="relative">
           <div className="absolute -inset-4 rounded-[2rem] bg-electric opacity-25 blur-3xl" />
-          <img src={hero} alt="Cervejas geladas no balde de gelo" width={1024} height={1280} className="relative aspect-[4/5] w-full rounded-3xl object-cover shadow-glow" />
+          <img src={fachada.url} alt="Fachada da Willian Adega Elétrica" width={1280} height={1169} className="relative aspect-square w-full rounded-3xl object-cover shadow-glow" />
         </div>
       </section>
 
@@ -151,7 +151,7 @@ function Index() {
             return (
               <div key={p.id} className="flex flex-col rounded-2xl border bg-card p-4 transition hover:border-primary">
                 <div className="grid aspect-square place-items-center rounded-xl bg-accent">
-                  <Icon className="h-14 w-14 text-primary-glow" />
+                  <Icon className="h-14 w-14 text-primary" />
                 </div>
                 <h3 className="mt-4 font-sans text-base font-bold">{p.name}</h3>
                 <p className="text-sm text-muted-foreground">{p.desc}</p>
@@ -176,7 +176,7 @@ function Index() {
       </section>
 
       <footer className="border-t py-8 text-center text-sm text-muted-foreground">
-        Wilian Adega Elétrica · Venda proibida para menores de 18 anos · Beba com moderação
+        Willian Adega Elétrica · Venda proibida para menores de 18 anos · Beba com moderação
       </footer>
 
       {open && (
