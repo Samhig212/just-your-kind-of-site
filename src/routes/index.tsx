@@ -79,7 +79,7 @@ function Index() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <div className="flex items-center gap-2">
             <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-lg text-foreground">W</span>
