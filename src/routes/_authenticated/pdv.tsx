@@ -75,6 +75,7 @@ function Pdv() {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [payment, setPayment] = useState<Payment>("Dinheiro");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [requestKey,setRequestKey] = useState<string | null>(null);
 
   const categories = useMemo(() => Array.from(new Set(products.map((p) => p.category))), [products]);
   const list = cat === "Todos" ? products : products.filter((p) => p.category === cat);
@@ -86,7 +87,7 @@ function Pdv() {
   const count = items.reduce((s, i) => s + i.qty, 0);
   const dayTotal = sales.reduce((s, x) => s + x.total, 0);
 
-  const change = (id: string, d: number) =>
+  const change = (id: string, d: number) => { setRequestKey(null);
     setCart((c) => {
       const q = (c[id] ?? 0) + d;
       const n = { ...c };
@@ -94,18 +95,23 @@ function Pdv() {
       else n[id] = q;
       return n;
     });
+  };
 
   const finalize = useMutation({
-    mutationFn: () =>
-      createSaleFn({
+    mutationFn: () => {
+      const key=requestKey ?? crypto.randomUUID(); setRequestKey(key);
+      return createSaleFn({
         data: {
           items: items.map((i) => ({ productId: i.id, quantity: i.qty })),
           paymentMethod: payment,
+          requestKey: key,
         },
-      }),
+      });
+    },
     onSuccess: (sale) => {
       toast.success(`Venda registrada — ${brl(sale.total)}`);
       setCart({});
+      setRequestKey(null);
       setCheckoutOpen(false);
       queryClient.invalidateQueries({ queryKey: ["todaySales"] });
     },
@@ -129,7 +135,7 @@ function Pdv() {
       items={items}
       total={total}
       payment={payment}
-      setPayment={setPayment}
+      setPayment={p=>{setPayment(p);setRequestKey(null);}}
       change={change}
       pending={finalize.isPending}
       onFinish={() => finalize.mutate()}

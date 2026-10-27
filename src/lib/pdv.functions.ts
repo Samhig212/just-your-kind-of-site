@@ -97,22 +97,23 @@ export const deleteProduct = createServerFn({ method: "POST" })
 export const createSale = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (input: { items: { productId: string; quantity: number }[]; paymentMethod: string }) => input,
+    (input: { items: { productId: string; quantity: number }[]; paymentMethod: string; requestKey: string }) => input,
   )
   .handler(async ({ data, context }) => {
     const supabase = await assertAdmin(context);
     if (!data.items.length) throw new Error("Carrinho vazio.");
-    const { data: saleId, error } = await supabase.rpc("create_sale", {
+    const { data: result, error } = await supabase.rpc("submit_pos_sale", {
+      _request_key: data.requestKey,
       _items: data.items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
       _payment_method: data.paymentMethod,
     });
-    if (error || !saleId) {
+    if (error || !result || typeof result !== "object" || Array.isArray(result) || typeof result["id"] !== "string") {
       throw new Error(error?.message ?? "Não foi possível registrar a venda.");
     }
     const { data: sale } = await supabase
       .from("sales")
       .select("id, total")
-      .eq("id", saleId)
+      .eq("id", result["id"])
       .single();
     if (!sale) throw new Error("Venda registrada, mas não foi possível ler o total.");
     return { id: sale.id, total: sale.total };
