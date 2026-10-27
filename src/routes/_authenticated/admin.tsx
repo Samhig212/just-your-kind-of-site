@@ -16,10 +16,10 @@ type Product = {
 
 const allProductsQ = queryOptions({ queryKey: ["allProducts"], queryFn: () => listAllProducts() });
 
-export const Route = createFileRoute("/_authenticated/produtos")({
+export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
-      { title: "Produtos — Caixa Willian Adega Elétrica" },
+      { title: "Painel do proprietário — Willian Adega Elétrica" },
       { name: "description", content: "Gerencie os produtos e preços do cardápio." },
     ],
   }),
@@ -209,7 +209,7 @@ function ProductForm({
           </div>
           <div className="space-y-1.5">
             <label htmlFor="p-desc" className="text-sm font-semibold">
-              Descrição (ex.: Lata 350ml)
+              Tamanho (ex.: Lata 350ml)
             </label>
             <input
               id="p-desc"
