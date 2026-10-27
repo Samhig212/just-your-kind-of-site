@@ -1,5 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { UserCircle, Menu as MenuIcon, ChevronDown, Search } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import {
   Beer,
@@ -89,7 +97,32 @@ function Index() {
     ...categories.map((c) => ({ name: c, icon: catIcons[c] ?? GlassWater })),
   ];
 
-  const list = cat === "Todos" ? products : products.filter((p) => p.category === cat);
+  const [search, setSearch] = useState("");
+  const [scrolled, setScrolled] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 120);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    supabase.auth.getUser().then(({ data }) => setUserEmail(data.user?.email ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) =>
+      setUserEmail(s?.user?.email ?? null),
+    );
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+  const pickCat = (c: string) => {
+    setCat(c);
+    document.getElementById("cardapio")?.scrollIntoView({ behavior: "smooth" });
+  };
+  const q = search.trim().toLowerCase();
+  const list = products.filter(
+    (p) =>
+      (cat === "Todos" || p.category === cat) &&
+      (!q || `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(q)),
+  );
   const items = useMemo(
     () => products.filter((p) => cart[p.id]).map((p) => ({ ...p, qty: cart[p.id] ?? 0 })),
     [cart, products],
@@ -142,39 +175,109 @@ function Index() {
     }
   };
 
+  const logo = (
+    <Link
+      to="/"
+      hash="cardapio"
+      title="Ir para o menu principal"
+      className="flex shrink-0 items-center gap-2 transition hover:opacity-80"
+    >
+      <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-lg text-foreground">
+        W
+      </span>
+      <span className="hidden font-display text-sm font-extrabold tracking-tight sm:inline sm:text-base">
+        WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
+      </span>
+    </Link>
+  );
+
+  const actions = (
+    <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+      {userEmail ? (
+        <button
+          onClick={() => supabase.auth.signOut()}
+          className="flex items-center gap-2 text-sm hover:text-primary"
+          title="Sair"
+        >
+          <span className="hidden max-w-[10rem] truncate md:inline">Olá, {userEmail.split("@")[0]}</span>
+          <UserCircle className="h-6 w-6 text-primary" />
+        </button>
+      ) : (
+        <Link to="/entrar" className="flex items-center gap-2 text-sm hover:text-primary">
+          <span className="hidden md:inline">Entre ou Cadastre-se</span>
+          <UserCircle className="h-6 w-6 text-primary" />
+        </Link>
+      )}
+      <button aria-label="Abrir carrinho" onClick={() => setOpen(true)} className="relative">
+        <ShoppingCart className="h-6 w-6" />
+        {count > 0 && (
+          <span className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-electric text-xs font-bold text-primary-foreground">
+            {count}
+          </span>
+        )}
+      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger aria-label="Menu">
+          <MenuIcon className="h-6 w-6" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem asChild>
+            <a href="#cardapio">Cardápio</a>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setOpen(true)}>Meu carrinho</DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/entrar">{userEmail ? "Minha conta" : "Entrar ou cadastrar"}</Link>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b bg-background">
+      <header className="relative z-30 border-b bg-background">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <Link
-            to="/"
-            hash="cardapio"
-            title="Ir para o menu principal"
-            className="flex items-center gap-2 transition hover:opacity-80"
-          >
-            <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-lg text-foreground">
-              W
-            </span>
-            <span className="font-display text-sm font-extrabold tracking-tight sm:text-base">
-              WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
-            </span>
-          </Link>
-          <Button
-            variant="ghost"
-            aria-label="Abrir carrinho"
-            onClick={() => setOpen(true)}
-            className="relative flex items-center gap-2 rounded-full bg-electric px-4 py-2 font-semibold text-primary-foreground shadow-glow"
-          >
-            <ShoppingCart className="h-5 w-5" />
-            <span className="hidden sm:inline">{brl(total)}</span>
-            {count > 0 && (
-              <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-foreground text-xs text-background">
-                {count}
-              </span>
-            )}
-          </Button>
+          {logo}
+          {actions}
         </div>
       </header>
+
+      <div
+        className={`fixed inset-x-0 top-0 z-30 border-b bg-background shadow-glow transition-transform duration-300 ${
+          scrolled ? "translate-y-0" : "-translate-y-full"
+        }`}
+        aria-hidden={!scrolled}
+      >
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-3 md:gap-8">
+          {logo}
+          <DropdownMenu>
+            <DropdownMenuTrigger className="hidden items-center gap-1 font-bold uppercase hover:text-primary md:flex">
+              Categorias <ChevronDown className="h-4 w-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              {chips.map((c) => (
+                <DropdownMenuItem key={c.name} onClick={() => pickCat(c.name)}>
+                  {c.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card px-3 py-2">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                document.getElementById("cardapio")?.scrollIntoView({ behavior: "smooth" });
+              }}
+              placeholder="Busque por um item na loja"
+              className="w-full bg-transparent text-sm outline-none"
+            />
+          </label>
+          {actions}
+        </div>
+      </div>
+
 
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 md:grid-cols-2 md:py-20">
         <div>
