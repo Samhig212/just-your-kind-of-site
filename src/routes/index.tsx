@@ -1,5 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { UserCircle, Menu as MenuIcon, ChevronDown, Search } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import {
   Beer,
@@ -89,7 +97,32 @@ function Index() {
     ...categories.map((c) => ({ name: c, icon: catIcons[c] ?? GlassWater })),
   ];
 
-  const list = cat === "Todos" ? products : products.filter((p) => p.category === cat);
+  const [search, setSearch] = useState("");
+  const [scrolled, setScrolled] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 120);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    supabase.auth.getUser().then(({ data }) => setUserEmail(data.user?.email ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) =>
+      setUserEmail(s?.user?.email ?? null),
+    );
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+  const pickCat = (c: string) => {
+    setCat(c);
+    document.getElementById("cardapio")?.scrollIntoView({ behavior: "smooth" });
+  };
+  const q = search.trim().toLowerCase();
+  const list = products.filter(
+    (p) =>
+      (cat === "Todos" || p.category === cat) &&
+      (!q || `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(q)),
+  );
   const items = useMemo(
     () => products.filter((p) => cart[p.id]).map((p) => ({ ...p, qty: cart[p.id] ?? 0 })),
     [cart, products],
