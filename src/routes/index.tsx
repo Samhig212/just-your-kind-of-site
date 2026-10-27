@@ -1,13 +1,21 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { Beer, Wine, GlassWater, Snowflake, Zap, ShoppingCart, Plus, Minus, X, Clock, MapPin } from "lucide-react";
 import fachada from "@/assets/fachada.jpg.asset.json";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { ProductPhoto } from "@/components/product-photo";
+import { recommendations } from "@/lib/store-rules";
+import { submitStoreOrder } from "@/lib/store.functions";
 import { listProducts } from "@/lib/pdv.functions";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
   queryFn: () => listProducts(),
+  staleTime: 30000,
+  refetchInterval: 60000,
 });
 
 export const Route = createFileRoute("/")({
@@ -35,14 +43,6 @@ const catIcons: Record<string, typeof Beer> = {
   Gelo: Snowflake,
 };
 
-type Product = {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  category: string;
-};
-
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function Index() {
@@ -50,6 +50,11 @@ function Index() {
   const [cat, setCat] = useState<string | "Todos">("Todos");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [open, setOpen] = useState(false);
+  const [pending,setPending] = useState(false);
+  const [payment,setPayment] = useState("Não informado" as "Não informado"|"Dinheiro"|"Pix"|"Cartão de crédito"|"Cartão de débito");
+  const [requestKey,setRequestKey] = useState<string | null>(null);
+  const submitOrder = useServerFn(submitStoreOrder);
+  const suggestions = recommendations(products,cart);
 
   const categories = useMemo(() => Array.from(new Set(products.map((p) => p.category))), [products]);
   const chips: { name: string; icon: typeof Beer }[] = [
@@ -65,7 +70,8 @@ function Index() {
   const total = items.reduce((s, i) => s + i.price * i.qty, 0);
   const count = items.reduce((s, i) => s + i.qty, 0);
 
-  const change = (id: string, d: number) =>
+  const change = (id: string, d: number) => {
+    setRequestKey(null);
     setCart((c) => {
       const q = (c[id] ?? 0) + d;
       const n = { ...c };
@@ -73,13 +79,20 @@ function Index() {
       else n[id] = q;
       return n;
     });
+  };
 
-  const checkout = () => {
-    const msg =
-      "Olá! Quero fazer um pedido:\n" +
-      items.map((i) => `${i.qty}x ${i.name} (${i.description}) - ${brl(i.price * i.qty)}`).join("\n") +
-      `\n\nTotal: ${brl(total)}`;
-    window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`, "_blank");
+  const checkout = async () => {
+    if(pending || !items.length) return;
+    const key = requestKey ?? crypto.randomUUID(); setRequestKey(key); setPending(true);
+    const popup=window.open('about:blank','_blank');
+    try {
+      const order=await submitOrder({data:{requestKey:key,items:items.map(i=>({productId:i.id,quantity:i.qty})),paymentMethod:payment}});
+      const msg=`Olá! Pedido ${order.id.slice(0,8).toUpperCase()}:\n`+items.map(i=>`${i.qty}x ${i.name} (${i.description}) - ${brl(i.price*i.qty)}`).join('\n')+`\n\nTotal: ${brl(order.total)}\nPagamento: ${payment}`;
+      const url=`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
+      if(popup) { popup.opener=null; popup.location.href=url; } else window.location.href=url;
+      toast.success('Pedido registrado. Aguardando confirmação da loja.');
+    } catch(e) { popup?.close(); toast.error(e instanceof Error?e.message:'Não foi possível registrar o pedido.'); }
+    finally { setPending(false); }
   };
 
   return (
@@ -92,7 +105,7 @@ function Index() {
               WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
             </span>
           </div>
-          <button
+          <Button variant="ghost" aria-label="Abrir carrinho"
             onClick={() => setOpen(true)}
             className="relative flex items-center gap-2 rounded-full bg-electric px-4 py-2 font-semibold text-primary-foreground shadow-glow"
           >
@@ -103,7 +116,7 @@ function Index() {
                 {count}
               </span>
             )}
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -137,7 +150,7 @@ function Index() {
         <h2 className="text-2xl font-extrabold md:text-3xl">Cardápio</h2>
         <div className="mt-6 flex gap-3 overflow-x-auto pb-2">
           {chips.map(({ name, icon: Icon }) => (
-            <button
+            <Button variant="ghost"
               key={name}
               onClick={() => setCat(name)}
               className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
@@ -145,32 +158,29 @@ function Index() {
               }`}
             >
               <Icon className="h-4 w-4" /> {name}
-            </button>
+            </Button>
           ))}
         </div>
 
         <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {list.map((p) => {
-            const Icon = catIcons[p.category] ?? GlassWater;
             const q = cart[p.id] ?? 0;
             return (
               <div key={p.id} className="flex flex-col rounded-2xl border bg-card p-4 transition hover:border-primary">
-                <div className="grid aspect-square place-items-center rounded-xl bg-accent">
-                  <Icon className="h-14 w-14 text-primary" />
-                </div>
+                <ProductPhoto url={p.image_url} name={p.name} className="aspect-square w-full"/>
                 <h3 className="mt-4 font-sans text-base font-bold">{p.name}</h3>
                 <p className="text-sm text-muted-foreground">{p.description}</p>
                 <div className="mt-auto flex items-center justify-between pt-4">
                   <span className="text-lg font-bold">{brl(p.price)}</span>
                   {q === 0 ? (
-                    <button onClick={() => change(p.id, 1)} aria-label={`Adicionar ${p.name}`} className="grid h-9 w-9 place-items-center rounded-full bg-electric text-primary-foreground">
+                    <Button variant="ghost" onClick={() => change(p.id, 1)} aria-label={`Adicionar ${p.name}`} className="grid h-9 w-9 place-items-center rounded-full bg-electric text-primary-foreground">
                       <Plus className="h-5 w-5" />
-                    </button>
+                    </Button>
                   ) : (
                     <div className="flex items-center gap-2 rounded-full bg-secondary px-1">
-                      <button onClick={() => change(p.id, -1)} aria-label="Remover" className="grid h-8 w-8 place-items-center"><Minus className="h-4 w-4" /></button>
+                      <Button variant="ghost" onClick={() => change(p.id, -1)} aria-label="Remover" className="grid h-8 w-8 place-items-center"><Minus className="h-4 w-4" /></Button>
                       <span className="w-4 text-center font-bold">{q}</span>
-                      <button onClick={() => change(p.id, 1)} aria-label="Adicionar" className="grid h-8 w-8 place-items-center text-primary"><Plus className="h-4 w-4" /></button>
+                      <Button variant="ghost" onClick={() => change(p.id, 1)} aria-label="Adicionar" className="grid h-8 w-8 place-items-center text-primary"><Plus className="h-4 w-4" /></Button>
                     </div>
                   )}
                 </div>
@@ -182,11 +192,6 @@ function Index() {
 
       <footer className="border-t py-8 text-center text-sm text-muted-foreground">
         Willian Adega Elétrica · Venda proibida para menores de 18 anos · Beba com moderação
-        <div className="mt-2">
-          <Link to="/auth" className="underline decoration-dotted underline-offset-4 hover:text-foreground">
-            Acesso do caixa
-          </Link>
-        </div>
       </footer>
 
       {open && (
@@ -194,33 +199,36 @@ function Index() {
           <aside className="flex h-full w-full max-w-sm flex-col border-l bg-card p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-extrabold">Seu pedido</h2>
-              <button onClick={() => setOpen(false)} aria-label="Fechar"><X /></button>
+              <Button variant="ghost" onClick={() => setOpen(false)} aria-label="Fechar"><X /></Button>
             </div>
             <div className="mt-6 flex-1 space-y-4 overflow-y-auto">
               {items.length === 0 && <p className="text-muted-foreground">Seu carrinho está vazio.</p>}
               {items.map((i) => (
                 <div key={i.id} className="flex items-center justify-between gap-3">
-                  <div>
+                  <ProductPhoto url={i.image_url} name={i.name} className="h-12 w-12"/>
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold">{i.name}</p>
                     <p className="text-sm text-muted-foreground">{brl(i.price)} · {i.description}</p>
                   </div>
                   <div className="flex items-center gap-2 rounded-full bg-secondary px-1">
-                    <button onClick={() => change(i.id, -1)} className="grid h-7 w-7 place-items-center"><Minus className="h-4 w-4" /></button>
+                    <Button variant="ghost" onClick={() => change(i.id, -1)} className="grid h-7 w-7 place-items-center"><Minus className="h-4 w-4" /></Button>
                     <span className="font-bold">{i.qty}</span>
-                    <button onClick={() => change(i.id, 1)} className="grid h-7 w-7 place-items-center text-primary"><Plus className="h-4 w-4" /></button>
+                    <Button variant="ghost" onClick={() => change(i.id, 1)} className="grid h-7 w-7 place-items-center text-primary"><Plus className="h-4 w-4" /></Button>
                   </div>
                 </div>
               ))}
+              {suggestions.length>0 && <section className="border-t pt-4"><h3 className="mb-3 font-bold">Combina com sua escolha</h3><div className="space-y-3">{suggestions.map(p=><div key={p.id} className="flex items-center gap-3"><ProductPhoto url={p.image_url} name={p.name} className="h-12 w-12"/><div className="min-w-0 flex-1"><p className="text-sm font-bold">{p.name}</p><p className="text-sm text-muted-foreground">{brl(p.price)}</p></div><Button variant="outline" size="icon" aria-label={`Adicionar ao carrinho ${p.name}`} title="Adicionar ao carrinho" onClick={()=>change(p.id,1)}><Plus/></Button></div>)}</div></section>}
             </div>
             <div className="border-t pt-4">
+              <select aria-label="Forma de pagamento" value={payment} onChange={e=>{setPayment(e.target.value as typeof payment);setRequestKey(null);}} className="mb-3 w-full rounded-lg border bg-background p-2">{["Não informado","Dinheiro","Pix","Cartão de crédito","Cartão de débito"].map(p=><option key={p}>{p}</option>)}</select>
               <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{brl(total)}</span></div>
-              <button
-                disabled={!items.length}
+              <Button variant="ghost"
+                disabled={!items.length || pending}
                 onClick={checkout}
                 className="mt-4 w-full rounded-full bg-electric py-3 font-bold text-primary-foreground shadow-glow disabled:opacity-40"
               >
-                Finalizar no WhatsApp
-              </button>
+                {pending ? "Registrando pedido..." : "Finalizar no WhatsApp"}
+              </Button>
             </div>
           </aside>
         </div>

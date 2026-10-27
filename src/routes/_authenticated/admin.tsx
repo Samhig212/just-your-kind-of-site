@@ -3,6 +3,11 @@ import { useState, type FormEvent } from "react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Plus, Pencil, Trash2, Eye, EyeOff } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Button } from "@/components/ui/button";
+import { ProductPhoto } from "@/components/product-photo";
+import { SalesReport } from "@/components/sales-report";
+import { supabase } from "@/integrations/supabase/client";
 import { listAllProducts, saveProduct, deleteProduct, updatePrices } from "@/lib/pdv.functions";
 
 type Product = {
@@ -12,6 +17,8 @@ type Product = {
   price: number;
   category: string;
   active: boolean;
+  image_path?: string | null;
+  image_url?: string | null;
 };
 
 const allProductsQ = queryOptions({ queryKey: ["allProducts"], queryFn: () => listAllProducts() });
@@ -30,6 +37,9 @@ export const Route = createFileRoute("/_authenticated/admin")({
 
 function Produtos() {
   const queryClient = useQueryClient();
+  const saveFn = useServerFn(saveProduct);
+  const deleteFn = useServerFn(deleteProduct);
+  const pricesFn = useServerFn(updatePrices);
   const { data: products = [] } = useQuery(allProductsQ);
 
   const [editing, setEditing] = useState<Product | null>(null);
@@ -41,8 +51,8 @@ function Produtos() {
   };
 
   const save = useMutation({
-    mutationFn: (values: { id?: string; name: string; description: string; price: number; category: string; active: boolean }) =>
-      saveProduct({ data: values }),
+    mutationFn: (values: { id?: string; name: string; description: string; price: number; category: string; active: boolean; imagePath?: string | null }) =>
+      saveFn({ data: values }),
     onSuccess: () => {
       toast.success("Produto salvo!");
       setFormOpen(false);
@@ -52,7 +62,7 @@ function Produtos() {
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) => deleteProduct({ data: { id } }),
+    mutationFn: (id: string) => deleteFn({ data: { id } }),
     onSuccess: () => {
       toast.success("Produto excluído.");
       invalidate();
@@ -62,11 +72,9 @@ function Produtos() {
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const changes = products
-    .filter((p) => drafts[p.id] !== undefined && Number(drafts[p.id]!.replace(",", ".")) !== p.price)
-    .map((p) => ({ id: p.id, price: Number(drafts[p.id]!.replace(",", ".")) }));
+  const changes = products.flatMap(p => { const draft = drafts[p.id]; return draft !== undefined && Number(draft.replace(",", ".")) !== p.price ? [{ id:p.id, price:Number(draft.replace(",", ".")) }] : []; });
   const savePrices = useMutation({
-    mutationFn: () => updatePrices({ data: { changes } }),
+    mutationFn: () => pricesFn({ data: { changes } }),
     onSuccess: (r) => {
       toast.success(`${r.count} preço(s) salvo(s)!`);
       setSavedAt(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
@@ -85,7 +93,7 @@ function Produtos() {
           <Link to="/pdv" className="flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground">
             <ArrowLeft className="h-4 w-4" /> Voltar ao caixa
           </Link>
-          <button
+          <Button variant="ghost"
             onClick={() => {
               setEditing(null);
               setFormOpen(true);
@@ -93,7 +101,7 @@ function Produtos() {
             className="flex items-center gap-2 rounded-full bg-electric px-4 py-2 text-sm font-bold text-primary-foreground shadow-glow"
           >
             <Plus className="h-4 w-4" /> Novo produto
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -104,13 +112,13 @@ function Produtos() {
             {savedAt && changes.length === 0 && (
               <span className="text-sm font-semibold text-electric">✓ Alterações salvas às {savedAt}</span>
             )}
-            <button
+            <Button variant="ghost"
               onClick={() => savePrices.mutate()}
               disabled={changes.length === 0 || savePrices.isPending}
               className="rounded-full bg-electric px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-glow disabled:opacity-40"
             >
               {savePrices.isPending ? "Salvando..." : `Salvar alterações${changes.length ? ` (${changes.length})` : ""}`}
-            </button>
+            </Button>
           </div>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -121,9 +129,10 @@ function Produtos() {
           {products.map((p) => (
             <div
               key={p.id}
-              className={`flex items-center justify-between gap-3 rounded-2xl border bg-card p-4 ${p.active ? "" : "opacity-50"}`}
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 ${p.active ? "" : "opacity-50"}`}
             >
-              <div className="min-w-0">
+              <ProductPhoto url={p.image_url} name={p.name} className="h-14 w-14"/>
+              <div className="min-w-0 flex-1">
                 <p className="font-bold">
                   {p.name} {!p.active && <span className="text-xs font-semibold text-muted-foreground">(desativado)</span>}
                 </p>
@@ -144,7 +153,7 @@ function Produtos() {
                     className="w-24 rounded-xl border border-input bg-background px-2 py-1.5 text-right outline-none focus:border-primary"
                   />
                 </label>
-                <button
+                <Button variant="ghost"
                   onClick={() =>
                     save.mutate({
                       id: p.id,
@@ -159,8 +168,8 @@ function Produtos() {
                   className="grid h-9 w-9 place-items-center rounded-full border bg-background"
                 >
                   {p.active ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-                </button>
-                <button
+                </Button>
+                <Button variant="ghost"
                   onClick={() => {
                     setEditing(p);
                     setFormOpen(true);
@@ -169,8 +178,8 @@ function Produtos() {
                   className="grid h-9 w-9 place-items-center rounded-full border bg-background"
                 >
                   <Pencil className="h-4 w-4" />
-                </button>
-                <button
+                </Button>
+                <Button variant="ghost"
                   onClick={() => {
                     if (window.confirm(`Excluir "${p.name}"?`)) remove.mutate(p.id);
                   }}
@@ -178,12 +187,13 @@ function Produtos() {
                   className="grid h-9 w-9 place-items-center rounded-full border bg-background text-destructive"
                 >
                   <Trash2 className="h-4 w-4" />
-                </button>
+                </Button>
               </div>
             </div>
           ))}
           {products.length === 0 && <p className="text-muted-foreground">Nenhum produto cadastrado ainda.</p>}
         </div>
+        <SalesReport />
       </div>
 
       {formOpen && (
@@ -210,7 +220,7 @@ function ProductForm({
   categories: string[];
   pending: boolean;
   onClose: () => void;
-  onSubmit: (values: { id?: string; name: string; description: string; price: number; category: string; active: boolean }) => void;
+  onSubmit: (values: { id?: string; name: string; description: string; price: number; category: string; active: boolean; imagePath?: string | null }) => void;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -218,6 +228,21 @@ function ProductForm({
   const [category, setCategory] = useState(initial?.category ?? "");
   const [active, setActive] = useState(initial?.active ?? true);
 
+  const [imagePath,setImagePath] = useState(initial?.image_path ?? null);
+  const [imageUrl,setImageUrl] = useState(initial?.image_url ?? null);
+  const [uploading,setUploading] = useState(false);
+  const upload = async (file: File | undefined) => {
+    if(!file) return;
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5*1024*1024) { toast.error("Escolha uma foto JPG, PNG ou WebP de até 5 MB."); return; }
+    setUploading(true);
+    try { const path = `${crypto.randomUUID()}.${file.type.split("/")[1]}`;
+      const {error} = await supabase.storage.from("product-images").upload(path,file,{contentType:file.type});
+      if(error) throw error;
+      const {data,error:readError} = await supabase.storage.from("product-images").createSignedUrl(path,3600);
+      if(readError) throw readError;
+      setImagePath(path); setImageUrl(data.signedUrl);
+    } catch { toast.error("Não foi possível enviar a foto."); } finally { setUploading(false); }
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const base = {
@@ -226,15 +251,17 @@ function ProductForm({
       price: Number(price.replace(",", ".")),
       category,
       active,
+      imagePath,
     };
     onSubmit(initial?.id ? { ...base, id: initial.id } : base);
   };
 
   return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-background/70 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full max-w-md rounded-3xl border bg-card p-6" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[90dvh] overflow-y-auto w-full max-w-md rounded-3xl border bg-card p-6" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-display text-lg font-extrabold">{initial ? "Editar produto" : "Novo produto"}</h2>
         <form onSubmit={submit} className="mt-4 space-y-4">
+          <div className="flex items-center gap-4"><ProductPhoto url={imageUrl} name={name || "Produto"} className="h-20 w-20"/><div className="min-w-0 space-y-2"><label htmlFor="p-image" className="block text-sm font-semibold">Foto do produto</label><input id="p-image" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={e=>upload(e.target.files?.[0])} className="w-full text-xs"/>{uploading && <p className="text-sm">Enviando foto...</p>}{imagePath && <Button type="button" size="sm" variant="outline" onClick={()=>{setImagePath(null);setImageUrl(null);}}>Remover foto</Button>}</div></div>
           <div className="space-y-1.5">
             <label htmlFor="p-name" className="text-sm font-semibold">
               Nome
@@ -298,20 +325,20 @@ function ProductForm({
             Aparecer no site e no caixa
           </label>
           <div className="flex gap-3 pt-2">
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={onClose}
               className="flex-1 rounded-full border bg-background py-3 font-bold"
             >
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost"
               type="submit"
-              disabled={pending}
+              disabled={pending || uploading}
               className="flex-1 rounded-full bg-electric py-3 font-bold text-primary-foreground shadow-glow disabled:opacity-40"
             >
               {pending ? "Salvando..." : "Salvar"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>
