@@ -138,3 +138,18 @@ export const listTodaySales = createServerFn({ method: "GET" })
     if (error) throw new Error("Não foi possível carregar as vendas de hoje.");
     return data ?? [];
   });
+
+export const updatePrices = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { changes: { id: string; price: number }[] }) => input)
+  .handler(async ({ data, context }) => {
+    const supabase = await assertAdmin(context);
+    for (const c of data.changes) {
+      if (!(Number.isFinite(c.price) && c.price >= 0)) throw new Error("Preço inválido.");
+    }
+    for (const c of data.changes) {
+      const { error } = await supabase.from("products").update({ price: c.price }).eq("id", c.id);
+      if (error) throw new Error("Não foi possível salvar os preços.");
+    }
+    return { ok: true, count: data.changes.length };
+  });

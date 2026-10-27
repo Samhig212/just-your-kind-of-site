@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Plus, Pencil, Trash2, Eye, EyeOff } from "lucide-react";
-import { listAllProducts, saveProduct, deleteProduct } from "@/lib/pdv.functions";
+import { listAllProducts, saveProduct, deleteProduct, updatePrices } from "@/lib/pdv.functions";
 
 type Product = {
   id: string;
@@ -61,6 +61,22 @@ function Produtos() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const changes = products
+    .filter((p) => drafts[p.id] !== undefined && Number(drafts[p.id].replace(",", ".")) !== p.price)
+    .map((p) => ({ id: p.id, price: Number(drafts[p.id].replace(",", ".")) }));
+  const savePrices = useMutation({
+    mutationFn: () => updatePrices({ data: { changes } }),
+    onSuccess: (r) => {
+      toast.success(`${r.count} preço(s) salvo(s)!`);
+      setSavedAt(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+      setDrafts({});
+      invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const categories = Array.from(new Set(products.map((p) => p.category)));
 
   return (
@@ -83,7 +99,21 @@ function Produtos() {
       </header>
 
       <div className="mx-auto max-w-4xl px-5 py-6">
-        <h1 className="font-display text-xl font-extrabold">Produtos</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-xl font-extrabold">Painel do proprietário</h1>
+          <div className="flex items-center gap-3">
+            {savedAt && changes.length === 0 && (
+              <span className="text-sm font-semibold text-electric">✓ Alterações salvas às {savedAt}</span>
+            )}
+            <button
+              onClick={() => savePrices.mutate()}
+              disabled={changes.length === 0 || savePrices.isPending}
+              className="rounded-full bg-electric px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-glow disabled:opacity-40"
+            >
+              {savePrices.isPending ? "Salvando..." : `Salvar alterações${changes.length ? ` (${changes.length})` : ""}`}
+            </button>
+          </div>
+        </div>
         <p className="mt-1 text-sm text-muted-foreground">
           Estes produtos aparecem no site e no caixa. Produtos desativados ficam ocultos.
         </p>
@@ -99,11 +129,22 @@ function Produtos() {
                   {p.name} {!p.active && <span className="text-xs font-semibold text-muted-foreground">(desativado)</span>}
                 </p>
                 <p className="truncate text-sm text-muted-foreground">
-                  {p.category} · {p.description}
+                  {p.category} · Tamanho: {p.description || "—"}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <span className="font-bold">{brl(p.price)}</span>
+                <label className="flex items-center gap-1 text-sm font-bold">
+                  R$
+                  <input
+                    aria-label={`Preço de ${p.name}`}
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={drafts[p.id] ?? String(p.price)}
+                    onChange={(e) => setDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                    className="w-24 rounded-xl border border-input bg-background px-2 py-1.5 text-right outline-none focus:border-primary"
+                  />
+                </label>
                 <button
                   onClick={() =>
                     save.mutate({
