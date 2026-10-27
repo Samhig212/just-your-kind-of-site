@@ -157,14 +157,18 @@ function Pdv() {
     <div className="min-h-screen pb-24 lg:pb-0">
       <header className="sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
-          <div className="flex items-center gap-2">
+          <Link
+            to="/"
+            title="Ir para o menu principal do site"
+            className="flex items-center gap-2 transition hover:opacity-80"
+          >
             <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-base text-foreground">
               W
             </span>
             <span className="font-display text-sm font-extrabold tracking-tight sm:text-base">
               CAIXA <span className="text-electric">ADEGA ELÉTRICA</span>
             </span>
-          </div>
+          </Link>
           <div className="flex items-center gap-2">
             <Link
               to="/admin"
