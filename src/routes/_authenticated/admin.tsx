@@ -27,7 +27,6 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: Produtos,
 });
 
-const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function Produtos() {
   const queryClient = useQueryClient();
