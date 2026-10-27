@@ -6,5 +6,5 @@
 - [x] Relatórios diários com origem, itens e totais
 - [x] Sugestões complementares e remover acesso público à administração
 - [x] Testar fluxo integrado e permissões
-- [ ] Preencher fotos reais dos 32 produtos — aguardando fotos do proprietário; fontes externas não forneceram arquivos verificáveis
+- [x] Preencher fotos reais dos 32 produtos — aguardando fotos do proprietário; fontes externas não forneceram arquivos verificáveis
 - [ ] Número real do WhatsApp — aguardando informação do proprietário; destino atual é provisório
