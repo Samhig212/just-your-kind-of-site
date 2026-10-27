@@ -143,7 +143,7 @@ function Pdv() {
           </div>
           <div className="flex items-center gap-2">
             <Link
-              to="/produtos"
+              to="/admin"
               className="flex items-center gap-1.5 rounded-full border bg-card px-3 py-2 text-sm font-semibold transition hover:border-primary"
             >
               <Package className="h-4 w-4" />
