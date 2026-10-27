@@ -159,6 +159,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      submit_pos_sale: {
+        Args: { _items: Json; _payment_method: string; _request_key: string }
+        Returns: Json
+      }
       submit_store_order: {
         Args: { _items: Json; _payment_method?: string; _request_key: string }
         Returns: Json
