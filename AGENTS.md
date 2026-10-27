@@ -8,3 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Store orders and PDV sales share sales/sale_items, with source and status; database RPCs compute prices and serialize request keys to prevent duplicate orders.
+- Product images use private Storage objects; server-side URL signing accepts only paths read from permitted product rows, so private storage stays private.
+- Shared store rules own complement selection and confirmed-sales summaries to keep storefront and reports consistent and testable.

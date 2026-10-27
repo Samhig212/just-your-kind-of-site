@@ -21,6 +21,7 @@ export type Database = {
           created_at: string
           description: string
           id: string
+          image_path: string | null
           name: string
           price: number
           sort_order: number
@@ -31,6 +32,7 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          image_path?: string | null
           name: string
           price: number
           sort_order?: number
@@ -41,6 +43,7 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          image_path?: string | null
           name?: string
           price?: number
           sort_order?: number
@@ -94,6 +97,9 @@ export type Database = {
           created_at: string
           id: string
           payment_method: string
+          request_key: string | null
+          source: string
+          status: string
           total: number
           user_id: string | null
         }
@@ -101,6 +107,9 @@ export type Database = {
           created_at?: string
           id?: string
           payment_method: string
+          request_key?: string | null
+          source?: string
+          status?: string
           total: number
           user_id?: string | null
         }
@@ -108,6 +117,9 @@ export type Database = {
           created_at?: string
           id?: string
           payment_method?: string
+          request_key?: string | null
+          source?: string
+          status?: string
           total?: number
           user_id?: string | null
         }
@@ -146,6 +158,14 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      submit_pos_sale: {
+        Args: { _items: Json; _payment_method: string; _request_key: string }
+        Returns: Json
+      }
+      submit_store_order: {
+        Args: { _items: Json; _payment_method?: string; _request_key: string }
+        Returns: Json
       }
     }
     Enums: {

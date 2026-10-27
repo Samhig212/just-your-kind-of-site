@@ -8,6 +8,13 @@ export const Route = createFileRoute("/auth")({
     meta: [
       { title: "Acesso do caixa — Willian Adega Elétrica" },
       { name: "description", content: "Entrar no sistema de caixa da Willian Adega Elétrica." },
+      { property: "og:title", content: "Acesso do caixa — Willian Adega Elétrica" },
+      {
+        property: "og:description",
+        content: "Acesso protegido ao caixa e à administração da Willian Adega Elétrica.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: AuthPage,

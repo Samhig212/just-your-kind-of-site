@@ -18,6 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { ProductPhoto } from "@/components/product-photo";
 import { createSale, listProducts, listTodaySales } from "@/lib/pdv.functions";
 
 type Payment = "Dinheiro" | "Pix" | "Cartão de crédito" | "Cartão de débito";
@@ -46,6 +48,13 @@ export const Route = createFileRoute("/_authenticated/pdv")({
     meta: [
       { title: "Caixa (PDV) — Willian Adega Elétrica" },
       { name: "description", content: "Registro de vendas do caixa da Willian Adega Elétrica." },
+      { property: "og:title", content: "Caixa (PDV) — Willian Adega Elétrica" },
+      {
+        property: "og:description",
+        content: "Registro de vendas no caixa da Willian Adega Elétrica.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   loader: ({ context }) =>
@@ -60,6 +69,7 @@ const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curren
 
 function Pdv() {
   const navigate = useNavigate();
+  const createSaleFn = useServerFn(createSale);
   const queryClient = useQueryClient();
   const { data: products = [] } = useQuery(productsQ);
   const { data: sales = [] } = useQuery(todaySalesQ);
@@ -68,8 +78,12 @@ function Pdv() {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [payment, setPayment] = useState<Payment>("Dinheiro");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [requestKey, setRequestKey] = useState<string | null>(null);
 
-  const categories = useMemo(() => Array.from(new Set(products.map((p) => p.category))), [products]);
+  const categories = useMemo(
+    () => Array.from(new Set(products.map((p) => p.category))),
+    [products],
+  );
   const list = cat === "Todos" ? products : products.filter((p) => p.category === cat);
   const items = useMemo(
     () => products.filter((p) => cart[p.id]).map((p) => ({ ...p, qty: cart[p.id] ?? 0 })),
@@ -79,7 +93,8 @@ function Pdv() {
   const count = items.reduce((s, i) => s + i.qty, 0);
   const dayTotal = sales.reduce((s, x) => s + x.total, 0);
 
-  const change = (id: string, d: number) =>
+  const change = (id: string, d: number) => {
+    setRequestKey(null);
     setCart((c) => {
       const q = (c[id] ?? 0) + d;
       const n = { ...c };
@@ -87,18 +102,24 @@ function Pdv() {
       else n[id] = q;
       return n;
     });
+  };
 
   const finalize = useMutation({
-    mutationFn: () =>
-      createSale({
+    mutationFn: () => {
+      const key = requestKey ?? crypto.randomUUID();
+      setRequestKey(key);
+      return createSaleFn({
         data: {
           items: items.map((i) => ({ productId: i.id, quantity: i.qty })),
           paymentMethod: payment,
+          requestKey: key,
         },
-      }),
+      });
+    },
     onSuccess: (sale) => {
       toast.success(`Venda registrada — ${brl(sale.total)}`);
       setCart({});
+      setRequestKey(null);
       setCheckoutOpen(false);
       queryClient.invalidateQueries({ queryKey: ["todaySales"] });
     },
@@ -122,7 +143,10 @@ function Pdv() {
       items={items}
       total={total}
       payment={payment}
-      setPayment={setPayment}
+      setPayment={(p) => {
+        setPayment(p);
+        setRequestKey(null);
+      }}
       change={change}
       pending={finalize.isPending}
       onFinish={() => finalize.mutate()}
@@ -169,7 +193,9 @@ function Pdv() {
                   key={name}
                   onClick={() => setCat(name)}
                   className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
-                    cat === name ? "border-primary bg-electric text-primary-foreground" : "bg-card hover:border-primary"
+                    cat === name
+                      ? "border-primary bg-electric text-primary-foreground"
+                      : "bg-card hover:border-primary"
                   }`}
                 >
                   <Icon className="h-4 w-4" /> {name}
@@ -179,13 +205,17 @@ function Pdv() {
 
             <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
               {list.map((p) => {
-                const Icon = catIcons[p.category] ?? GlassWater;
                 const q = cart[p.id] ?? 0;
                 return (
-                  <div key={p.id} className="flex flex-col rounded-2xl border bg-card p-4 transition hover:border-primary">
-                    <div className="grid aspect-square place-items-center rounded-xl bg-accent">
-                      <Icon className="h-14 w-14 text-primary" />
-                    </div>
+                  <div
+                    key={p.id}
+                    className="flex flex-col rounded-2xl border bg-card p-4 transition hover:border-primary"
+                  >
+                    <ProductPhoto
+                      url={p.image_url}
+                      name={p.name}
+                      className="aspect-square w-full"
+                    />
                     <h3 className="mt-3 font-sans text-base font-bold">{p.name}</h3>
                     <p className="text-sm text-muted-foreground">{p.description}</p>
                     <div className="mt-auto flex items-center justify-between pt-3">
@@ -200,11 +230,19 @@ function Pdv() {
                         </button>
                       ) : (
                         <div className="flex items-center gap-2 rounded-full bg-secondary px-1">
-                          <button onClick={() => change(p.id, -1)} aria-label="Remover" className="grid h-8 w-8 place-items-center">
+                          <button
+                            onClick={() => change(p.id, -1)}
+                            aria-label="Remover"
+                            className="grid h-8 w-8 place-items-center"
+                          >
                             <Minus className="h-4 w-4" />
                           </button>
                           <span className="w-4 text-center font-bold">{q}</span>
-                          <button onClick={() => change(p.id, 1)} aria-label="Adicionar" className="grid h-8 w-8 place-items-center text-primary">
+                          <button
+                            onClick={() => change(p.id, 1)}
+                            aria-label="Adicionar"
+                            className="grid h-8 w-8 place-items-center text-primary"
+                          >
                             <Plus className="h-4 w-4" />
                           </button>
                         </div>
@@ -241,8 +279,14 @@ function Pdv() {
       </div>
 
       {checkoutOpen && (
-        <div className="fixed inset-0 z-40 flex justify-end bg-background/70 backdrop-blur-sm lg:hidden" onClick={() => setCheckoutOpen(false)}>
-          <aside className="flex h-full w-full max-w-sm flex-col overflow-y-auto border-l bg-card p-5" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-40 flex justify-end bg-background/70 backdrop-blur-sm lg:hidden"
+          onClick={() => setCheckoutOpen(false)}
+        >
+          <aside
+            className="flex h-full w-full max-w-sm flex-col overflow-y-auto border-l bg-card p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-extrabold">Fechar venda</h2>
               <button onClick={() => setCheckoutOpen(false)} aria-label="Fechar">
@@ -291,11 +335,19 @@ function PdvCheckout({
                 <p className="text-xs text-muted-foreground">{brl(i.price)}</p>
               </div>
               <div className="flex items-center gap-2 rounded-full bg-secondary px-1">
-                <button onClick={() => change(i.id, -1)} className="grid h-7 w-7 place-items-center" aria-label="Remover">
+                <button
+                  onClick={() => change(i.id, -1)}
+                  className="grid h-7 w-7 place-items-center"
+                  aria-label="Remover"
+                >
                   <Minus className="h-4 w-4" />
                 </button>
                 <span className="w-4 text-center text-sm font-bold">{i.qty}</span>
-                <button onClick={() => change(i.id, 1)} className="grid h-7 w-7 place-items-center text-primary" aria-label="Adicionar">
+                <button
+                  onClick={() => change(i.id, 1)}
+                  className="grid h-7 w-7 place-items-center text-primary"
+                  aria-label="Adicionar"
+                >
                   <Plus className="h-4 w-4" />
                 </button>
               </div>
@@ -312,7 +364,9 @@ function PdvCheckout({
               key={name}
               onClick={() => setPayment(name)}
               className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
-                payment === name ? "border-primary bg-electric text-primary-foreground" : "bg-background hover:border-primary"
+                payment === name
+                  ? "border-primary bg-electric text-primary-foreground"
+                  : "bg-background hover:border-primary"
               }`}
             >
               <Icon className="h-4 w-4" /> {name}
@@ -355,7 +409,11 @@ function TodaySales({
           {sales.slice(0, 10).map((s) => (
             <li key={s.id} className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">
-                {new Date(s.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · {s.payment_method}
+                {new Date(s.created_at).toLocaleTimeString("pt-BR", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}{" "}
+                · {s.payment_method}
               </span>
               <span className="font-bold">{brl(s.total)}</span>
             </li>

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -5,7 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
-  "id" | "name" | "description" | "price" | "category" | "sort_order"
+  "id" | "name" | "description" | "price" | "category" | "sort_order" | "image_path"
 >;
 
 // ---- Public: active products for the site menu and the PDV ----
@@ -17,7 +18,8 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
     global: {
       fetch: (input, init) => {
         const h = new Headers(init?.headers);
-        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`) h.delete("Authorization");
+        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`)
+          h.delete("Authorization");
         h.set("apikey", key);
         return fetch(input, { ...init, headers: h });
       },
@@ -25,18 +27,16 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   });
   const { data, error } = await supabasePublic
     .from("products")
-    .select("id, name, description, price, category, sort_order")
+    .select("id, name, description, price, category, sort_order, image_path")
     .eq("active", true)
     .order("sort_order");
   if (error) throw new Error("Não foi possível carregar os produtos.");
-  return (data ?? []) as ProductRow[];
+  const { productImageUrls } = await import("./store.server");
+  return productImageUrls((data ?? []) as ProductRow[]);
 });
 
 // ---- Admin helpers ----
-async function assertAdmin(context: {
-  supabase: SupabaseClient<Database>;
-  userId: string;
-}) {
+async function assertAdmin(context: { supabase: SupabaseClient<Database>; userId: string }) {
   const { data: isAdmin, error } = await context.supabase.rpc("has_role", {
     _user_id: context.userId,
     _role: "admin",
@@ -49,25 +49,30 @@ export const listAllProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabase = await assertAdmin(context);
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .order("sort_order");
+    const { data, error } = await supabase.from("products").select("*").order("sort_order");
     if (error) throw new Error("Não foi possível carregar os produtos.");
-    return data ?? [];
+    const { productImageUrls } = await import("./store.server");
+    return productImageUrls(data ?? []);
   });
 
 export const saveProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: {
-      id?: string;
-      name: string;
-      description: string;
-      price: number;
-      category: string;
-      active: boolean;
-    }) => input,
+  .inputValidator((input) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        name: z.string().trim().min(1).max(150),
+        description: z.string().trim().max(1000),
+        price: z.number().finite().min(0),
+        category: z.string().trim().min(1).max(100),
+        active: z.boolean(),
+        imagePath: z
+          .string()
+          .regex(/^[a-f0-9-]{36}\.(jpeg|png|webp)$/)
+          .nullable()
+          .optional(),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     const supabase = await assertAdmin(context);
@@ -77,6 +82,7 @@ export const saveProduct = createServerFn({ method: "POST" })
       price: data.price,
       category: data.category.trim(),
       active: data.active,
+      ...(data.imagePath !== undefined ? { image_path: data.imagePath } : {}),
     };
     if (!payload.name || !(data.price >= 0)) throw new Error("Preencha nome e preço do produto.");
     const query = data.id
@@ -100,22 +106,33 @@ export const deleteProduct = createServerFn({ method: "POST" })
 export const createSale = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (input: { items: { productId: string; quantity: number }[]; paymentMethod: string }) => input,
+    (input: {
+      items: { productId: string; quantity: number }[];
+      paymentMethod: string;
+      requestKey: string;
+    }) => input,
   )
   .handler(async ({ data, context }) => {
     const supabase = await assertAdmin(context);
     if (!data.items.length) throw new Error("Carrinho vazio.");
-    const { data: saleId, error } = await supabase.rpc("create_sale", {
+    const { data: result, error } = await supabase.rpc("submit_pos_sale", {
+      _request_key: data.requestKey,
       _items: data.items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
       _payment_method: data.paymentMethod,
     });
-    if (error || !saleId) {
+    if (
+      error ||
+      !result ||
+      typeof result !== "object" ||
+      Array.isArray(result) ||
+      typeof result["id"] !== "string"
+    ) {
       throw new Error(error?.message ?? "Não foi possível registrar a venda.");
     }
     const { data: sale } = await supabase
       .from("sales")
       .select("id, total")
-      .eq("id", saleId)
+      .eq("id", result["id"])
       .single();
     if (!sale) throw new Error("Venda registrada, mas não foi possível ler o total.");
     return { id: sale.id, total: sale.total };
@@ -133,8 +150,8 @@ export const listTodaySales = createServerFn({ method: "GET" })
       .from("sales")
       .select("id, total, payment_method, created_at")
       .gte("created_at", startIso)
-      .order("created_at", { ascending: false })
-      .limit(50);
+      .eq("status", "confirmed")
+      .order("created_at", { ascending: false });
     if (error) throw new Error("Não foi possível carregar as vendas de hoje.");
     return data ?? [];
   });
