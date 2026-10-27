@@ -15,6 +15,13 @@
       "when": 1793043765834,
       "tag": "0001_pdv_create_sale_rpc",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793115431605,
+      "tag": "0002_product_photos_and_store_orders",
+      "breakpoints": true
     }
   ]
 }
