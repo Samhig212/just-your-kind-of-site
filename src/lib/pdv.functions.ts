@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
-  "id" | "name" | "description" | "price" | "category" | "sort_order"
+  "id" | "name" | "description" | "price" | "category" | "sort_order" | "image_path"
 >;
 
 // ---- Public: active products for the site menu and the PDV ----
@@ -25,11 +25,12 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   });
   const { data, error } = await supabasePublic
     .from("products")
-    .select("id, name, description, price, category, sort_order")
+    .select("id, name, description, price, category, sort_order, image_path")
     .eq("active", true)
     .order("sort_order");
   if (error) throw new Error("Não foi possível carregar os produtos.");
-  return (data ?? []) as ProductRow[];
+  const { productImageUrls } = await import("./store.server");
+  return productImageUrls((data ?? []) as ProductRow[]);
 });
 
 // ---- Admin helpers ----
@@ -54,7 +55,8 @@ export const listAllProducts = createServerFn({ method: "GET" })
       .select("*")
       .order("sort_order");
     if (error) throw new Error("Não foi possível carregar os produtos.");
-    return data ?? [];
+    const { productImageUrls } = await import("./store.server");
+    return productImageUrls(data ?? []);
   });
 
 export const saveProduct = createServerFn({ method: "POST" })
@@ -67,6 +69,7 @@ export const saveProduct = createServerFn({ method: "POST" })
       price: number;
       category: string;
       active: boolean;
+      imagePath?: string | null;
     }) => input,
   )
   .handler(async ({ data, context }) => {
@@ -77,6 +80,7 @@ export const saveProduct = createServerFn({ method: "POST" })
       price: data.price,
       category: data.category.trim(),
       active: data.active,
+      ...(data.imagePath !== undefined ? { image_path: data.imagePath } : {}),
     };
     if (!payload.name || !(data.price >= 0)) throw new Error("Preencha nome e preço do produto.");
     const query = data.id
