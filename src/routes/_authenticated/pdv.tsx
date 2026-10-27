@@ -18,6 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { ProductPhoto } from "@/components/product-photo";
 import { createSale, listProducts, listTodaySales } from "@/lib/pdv.functions";
 
 type Payment = "Dinheiro" | "Pix" | "Cartão de crédito" | "Cartão de débito";
@@ -46,6 +48,10 @@ export const Route = createFileRoute("/_authenticated/pdv")({
     meta: [
       { title: "Caixa (PDV) — Willian Adega Elétrica" },
       { name: "description", content: "Registro de vendas do caixa da Willian Adega Elétrica." },
+      { property: "og:title", content: "Caixa (PDV) — Willian Adega Elétrica" },
+      { property: "og:description", content: "Registro de vendas no caixa da Willian Adega Elétrica." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   loader: ({ context }) =>
@@ -60,6 +66,7 @@ const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curren
 
 function Pdv() {
   const navigate = useNavigate();
+  const createSaleFn = useServerFn(createSale);
   const queryClient = useQueryClient();
   const { data: products = [] } = useQuery(productsQ);
   const { data: sales = [] } = useQuery(todaySalesQ);
@@ -90,7 +97,7 @@ function Pdv() {
 
   const finalize = useMutation({
     mutationFn: () =>
-      createSale({
+      createSaleFn({
         data: {
           items: items.map((i) => ({ productId: i.id, quantity: i.qty })),
           paymentMethod: payment,
@@ -179,13 +186,10 @@ function Pdv() {
 
             <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
               {list.map((p) => {
-                const Icon = catIcons[p.category] ?? GlassWater;
                 const q = cart[p.id] ?? 0;
                 return (
                   <div key={p.id} className="flex flex-col rounded-2xl border bg-card p-4 transition hover:border-primary">
-                    <div className="grid aspect-square place-items-center rounded-xl bg-accent">
-                      <Icon className="h-14 w-14 text-primary" />
-                    </div>
+                    <ProductPhoto url={p.image_url} name={p.name} className="aspect-square w-full"/>
                     <h3 className="mt-3 font-sans text-base font-bold">{p.name}</h3>
                     <p className="text-sm text-muted-foreground">{p.description}</p>
                     <div className="mt-auto flex items-center justify-between pt-3">

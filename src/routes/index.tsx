@@ -25,6 +25,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Cervejas, destilados, energéticos e gelo entregues rapidinho. Peça pelo site da Willian Adega Elétrica." },
       { property: "og:title", content: "Willian Adega Elétrica — Bebida gelada na sua porta" },
       { property: "og:description", content: "Cervejas, destilados, energéticos e gelo entregues rapidinho." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(productsQueryOptions),

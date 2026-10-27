@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -61,17 +62,9 @@ export const listAllProducts = createServerFn({ method: "GET" })
 
 export const saveProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: {
-      id?: string;
-      name: string;
-      description: string;
-      price: number;
-      category: string;
-      active: boolean;
-      imagePath?: string | null;
-    }) => input,
-  )
+  .inputValidator(input => z.object({
+    id:z.string().uuid().optional(),name:z.string().trim().min(1).max(150),description:z.string().trim().max(1000),price:z.number().finite().min(0),category:z.string().trim().min(1).max(100),active:z.boolean(),imagePath:z.string().regex(/^[a-f0-9-]{36}\.(jpeg|png|webp)$/).nullable().optional()
+  }).parse(input))
   .handler(async ({ data, context }) => {
     const supabase = await assertAdmin(context);
     const payload = {
@@ -137,8 +130,8 @@ export const listTodaySales = createServerFn({ method: "GET" })
       .from("sales")
       .select("id, total, payment_method, created_at")
       .gte("created_at", startIso)
-      .order("created_at", { ascending: false })
-      .limit(50);
+      .eq("status", "confirmed")
+      .order("created_at", { ascending: false });
     if (error) throw new Error("Não foi possível carregar as vendas de hoje.");
     return data ?? [];
   });
