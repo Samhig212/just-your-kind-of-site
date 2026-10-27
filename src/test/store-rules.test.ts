@@ -3,7 +3,7 @@ import { recommendations,summarizeSales,dayRange } from '@/lib/store-rules';
 describe('Complementary products',()=>{
  const products=[{id:'beer',name:'Brahma',category:'Cervejas',price:4.51},{id:'nuts',name:'Amendoim Dori',category:'Petiscos',price:6.9},{id:'chips',name:'Ruffles',category:'Petiscos',price:9.9},{id:'inactive',name:'Inativo',category:'Petiscos',price:5,active:false},{id:'invalid',name:'Inválido',category:'Petiscos',price:NaN}];
  it('suggests snacks for beer without suggesting cart items or unavailable products',()=>expect(recommendations(products,{beer:1,nuts:1}).map(p=>p.id)).toEqual(['chips']));
- it('suggests drinks for snacks',()=>expect(recommendations(products,{nuts:1}).map(p=>p.id)).toEqual(['beer','chips']));
+ it('suggests drinks for snacks',()=>expect(recommendations(products,{nuts:1}).map(p=>p.id)).toEqual(['beer']));
 });
 describe('Daily reporting',()=>{
  it('counts only confirmed revenue and sold items while retaining all orders',()=>{
