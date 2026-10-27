@@ -63,8 +63,8 @@ function Produtos() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const changes = products
-    .filter((p) => drafts[p.id] !== undefined && Number(drafts[p.id].replace(",", ".")) !== p.price)
-    .map((p) => ({ id: p.id, price: Number(drafts[p.id].replace(",", ".")) }));
+    .filter((p) => drafts[p.id] !== undefined && Number(drafts[p.id]!.replace(",", ".")) !== p.price)
+    .map((p) => ({ id: p.id, price: Number(drafts[p.id]!.replace(",", ".")) }));
   const savePrices = useMutation({
     mutationFn: () => updatePrices({ data: { changes } }),
     onSuccess: (r) => {
