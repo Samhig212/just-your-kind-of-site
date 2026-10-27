@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import {
@@ -146,14 +146,19 @@ function Index() {
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <div className="flex items-center gap-2">
+          <Link
+            to="/"
+            hash="cardapio"
+            title="Ir para o menu principal"
+            className="flex items-center gap-2 transition hover:opacity-80"
+          >
             <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-lg text-foreground">
               W
             </span>
             <span className="font-display text-sm font-extrabold tracking-tight sm:text-base">
               WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
             </span>
-          </div>
+          </Link>
           <Button
             variant="ghost"
             aria-label="Abrir carrinho"
