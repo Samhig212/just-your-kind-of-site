@@ -6,7 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
-  "id" | "name" | "description" | "price" | "category" | "sort_order" | "image_path"
+  "id" | "name" | "description" | "price" | "category" | "sort_order" | "image_path" | "stock_quantity"
 >;
 
 // ---- Public: active products for the site menu and the PDV ----

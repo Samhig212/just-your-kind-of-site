@@ -40,3 +40,15 @@ describe("Daily reporting", () => {
       end: "2026-10-28T03:00:00.000Z",
     }));
 });
+describe("Checkout delivery data", () => {
+  const base = { mode: "entrega" as const, name: "Samuel", phone: "11999998888", address: "Rua A, 123" };
+  it("accepts delivery with name, phone and address", () => expect(validDelivery(base)).toBe(true));
+  it("requires address only for delivery, not pickup", () => {
+    expect(validDelivery({ ...base, address: "" })).toBe(false);
+    expect(validDelivery({ mode: "retirada", name: "Samuel", phone: "11999998888" })).toBe(true);
+  });
+  it("requires name and a reachable phone", () => {
+    expect(validDelivery({ ...base, name: " " })).toBe(false);
+    expect(validDelivery({ ...base, phone: "123" })).toBe(false);
+  });
+});
