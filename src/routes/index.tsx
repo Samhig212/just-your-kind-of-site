@@ -45,6 +45,7 @@ import {
 } from "@/lib/cart";
 import { AgeGateModal } from "@/components/age-gate-modal";
 import { AuthGateModal } from "@/components/auth-gate-modal";
+import { AccountModal } from "@/components/account-modal";
 import { FloatingSocialButtons } from "@/components/floating-social-buttons";
 
 const productsQueryOptions = queryOptions({
@@ -118,6 +119,7 @@ function Index() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [authGateOpen, setAuthGateOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
 
   useEffect(() => {
     // 1. Carrega sessão persistente do cliente (não desloga mais ao recarregar)
@@ -308,14 +310,20 @@ function Index() {
     }
   };
 
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const userInitial = ((userName || userEmail || "C").trim()[0] || "C").toUpperCase();
+
   const logo = (
     <Link
       to="/"
-      hash="cardapio"
-      title="Ir para o menu principal"
-      className="flex shrink-0 items-center gap-2 transition hover:opacity-80"
+      onClick={scrollToTop}
+      title="Voltar ao topo do site"
+      className="group flex shrink-0 items-center gap-2.5 transition hover:opacity-90"
     >
-      <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-lg text-foreground">
+      <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-lg text-foreground shadow-sm transition group-hover:scale-105">
         W
       </span>
       <span className="hidden font-display text-sm font-extrabold tracking-tight sm:inline sm:text-base">
@@ -325,40 +333,36 @@ function Index() {
   );
 
   const actions = (
-    <div className="flex shrink-0 items-center gap-3 sm:gap-5">
-      {/* Central de Atendimento no topo (desktop) */}
-      <a
-        href={`https://wa.me/${WHATSAPP_PHONE}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition"
-      >
-        <span className="text-[10px] uppercase font-bold text-muted-foreground/80 block">Atendimento:</span>
-        <span className="font-bold text-primary">{WHATSAPP_DISPLAY}</span>
-      </a>
-
+    <div className="flex shrink-0 items-center gap-3 sm:gap-4">
       {userEmail ? (
         <div className="flex items-center gap-2">
-          <div className="hidden text-right leading-tight sm:block">
-            <span className="block text-[10px] text-muted-foreground font-semibold">Olá,</span>
-            <span className="block max-w-[8rem] truncate text-xs font-extrabold text-foreground">
-              {userName || userEmail.split("@")[0]}
-            </span>
-          </div>
           <button
-            onClick={handleSignOut}
-            className="hidden md:inline text-xs font-semibold text-destructive underline ml-1"
-            title="Sair da conta"
+            type="button"
+            onClick={() => setAccountModalOpen(true)}
+            title="Acessar Minha Conta"
+            className="group flex items-center gap-2.5 rounded-full border border-border/70 bg-card/80 py-1 pl-1 pr-2.5 transition hover:border-primary/70 hover:bg-card sm:pl-3 sm:pr-1.5"
           >
-            Sair
+            <div className="hidden text-right leading-tight sm:block">
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-primary">
+                Minha Conta
+              </span>
+              <span className="block max-w-[8rem] truncate text-xs font-extrabold text-foreground">
+                {userName || userEmail.split("@")[0]}
+              </span>
+            </div>
+            <span
+              aria-label={`Conta de ${userName || userEmail}`}
+              className="grid h-8 w-8 place-items-center rounded-full border-2 border-primary bg-electric font-display text-sm font-black text-primary-foreground shadow-sm transition group-hover:scale-105"
+            >
+              {userInitial}
+            </span>
           </button>
-          <UserCircle className="h-6 w-6 text-primary" />
         </div>
       ) : (
         <button
           type="button"
           onClick={() => setAuthGateOpen(true)}
-          className="flex items-center gap-2 text-xs sm:text-sm font-semibold hover:text-primary transition"
+          className="flex items-center gap-2 rounded-full border border-border/70 bg-card/80 px-3 py-1.5 text-xs font-semibold transition hover:border-primary/70 hover:text-primary sm:text-sm"
         >
           <div className="hidden text-right leading-tight md:block">
             <span className="block text-[10px] text-muted-foreground">Olá, bem-vindo(a)</span>
@@ -369,30 +373,61 @@ function Index() {
       )}
 
       {/* Botão de Carrinho com proteção: só abre se logado */}
-      <button aria-label="Abrir carrinho" onClick={handleOpenCart} className="relative p-1">
-        <ShoppingCart className="h-6 w-6" />
+      <button
+        aria-label="Abrir carrinho"
+        onClick={handleOpenCart}
+        className="relative grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card/80 transition hover:border-primary/70 hover:text-primary"
+      >
+        <ShoppingCart className="h-5 w-5" />
         {count > 0 && (
-          <span className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-electric text-xs font-bold text-primary-foreground">
+          <span className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-electric text-xs font-bold text-primary-foreground shadow-sm">
             {count}
           </span>
         )}
       </button>
 
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label="Menu">
-          <MenuIcon className="h-6 w-6" />
+        <DropdownMenuTrigger
+          aria-label="Menu"
+          className="grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card/80 transition hover:border-primary/70 hover:text-primary"
+        >
+          <MenuIcon className="h-5 w-5" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem asChild>
-            <a href="#cardapio">Cardápio</a>
+            <a href="#cardapio" className="cursor-pointer">
+              Cardápio
+            </a>
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleOpenCart}>Meu carrinho</DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link to="/entrar">{userEmail ? "Minha conta" : "Entrar ou cadastrar"}</Link>
+            <a href="#sobre" className="cursor-pointer">
+              Sobre nós
+            </a>
           </DropdownMenuItem>
-          {userEmail && (
-            <DropdownMenuItem onClick={handleSignOut} className="text-destructive font-semibold">
-              Sair da conta
+          <DropdownMenuItem onClick={handleOpenCart} className="cursor-pointer">
+            Meu carrinho
+          </DropdownMenuItem>
+          {userEmail ? (
+            <>
+              <DropdownMenuItem
+                onClick={() => setAccountModalOpen(true)}
+                className="cursor-pointer font-semibold text-primary"
+              >
+                Minha conta
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={handleSignOut}
+                className="cursor-pointer font-semibold text-destructive"
+              >
+                Sair da conta
+              </DropdownMenuItem>
+            </>
+          ) : (
+            <DropdownMenuItem
+              onClick={() => setAuthGateOpen(true)}
+              className="cursor-pointer font-semibold text-primary"
+            >
+              Entrar ou cadastrar
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -401,29 +436,15 @@ function Index() {
   );
 
   return (
-    <div className="min-h-screen">
-      {/* Top Banner Promocional & Central de Atendimento */}
-      <div className="bg-[#1A1A2E] text-white text-center py-2 px-4 text-xs font-extrabold tracking-wide flex items-center justify-center gap-3 border-b border-white/10">
-        <span>⚡ PAGANDO COM PIX VOCÊ GANHA 5% DE DESCONTO</span>
-        <span className="hidden sm:inline text-white/40">|</span>
-        <a
-          href={`https://wa.me/${WHATSAPP_PHONE}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hidden sm:inline-flex items-center gap-1 text-[#25D366] hover:underline"
-        >
-          Central de Atendimento: {WHATSAPP_DISPLAY}
-        </a>
-      </div>
-
+    <div id="topo" className="min-h-screen">
       {/* Barra Fixa Superior com Logo, Categorias, Busca e Ações */}
-      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md shadow-sm">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5 sm:px-5 sm:py-3 md:gap-5">
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl shadow-sm">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5 sm:px-5 sm:py-3 md:gap-4">
           {logo}
 
           {/* Menu de Categorias */}
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex shrink-0 items-center gap-1.5 rounded-xl border bg-card px-2.5 py-2 text-xs font-bold uppercase transition hover:border-primary hover:text-primary sm:px-3 sm:text-sm">
+            <DropdownMenuTrigger className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border/80 bg-card/90 px-2.5 py-2 text-xs font-bold uppercase transition hover:border-primary/70 hover:text-primary sm:px-3.5 sm:text-sm">
               <span className="hidden sm:inline">Categorias</span>
               <span className="sm:hidden">Menu</span>
               <ChevronDown className="h-4 w-4" />
@@ -433,7 +454,7 @@ function Index() {
                 <DropdownMenuItem
                   key={c.name}
                   onClick={() => pickCat(c.name)}
-                  className="flex items-center justify-between cursor-pointer font-medium"
+                  className="flex cursor-pointer items-center justify-between font-medium"
                 >
                   <span>{c.name}</span>
                   {cat === c.name && <span className="h-2 w-2 rounded-full bg-electric" />}
@@ -443,7 +464,7 @@ function Index() {
           </DropdownMenu>
 
           {/* Campo de Busca por Item da Loja */}
-          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 py-2 focus-within:border-primary transition">
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border/80 bg-card/90 px-3 py-2 transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input
               value={search}
@@ -452,7 +473,7 @@ function Index() {
                 document.getElementById("cardapio")?.scrollIntoView({ behavior: "smooth" });
               }}
               placeholder="Busque por um item na loja..."
-              className="w-full bg-transparent text-xs sm:text-sm outline-none"
+              className="w-full bg-transparent text-xs outline-none sm:text-sm"
             />
             {search && (
               <button
@@ -470,23 +491,22 @@ function Index() {
         </div>
       </header>
 
-
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 md:grid-cols-2 md:py-20">
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-accent px-3 py-1 text-sm text-primary-glow">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-accent/80 px-3.5 py-1 text-sm font-medium text-primary-glow backdrop-blur-sm">
             <Clock className="h-4 w-4" /> Entrega em até 30 min
           </span>
           <h1 className="mt-5 text-4xl font-extrabold leading-tight md:text-6xl">
             Bebida <span className="text-electric">trincando</span> na sua porta.
           </h1>
           <p className="mt-5 max-w-md text-lg text-muted-foreground">
-            Cerveja, destilados, energético e gelo. Escolha, monte o carrinho e finalize pelo
-            WhatsApp.
+            Cerveja, destilados, energético e gelo. Escolha, monte o carrinho e finalize pelo site
+            ou WhatsApp.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a
               href="#cardapio"
-              className="rounded-full bg-electric px-7 py-3 font-bold text-primary-foreground shadow-glow transition hover:scale-105"
+              className="rounded-full bg-electric px-7 py-3 font-bold text-primary-foreground shadow-glow transition duration-200 hover:scale-105"
             >
               Pedir agora
             </a>
@@ -502,23 +522,29 @@ function Index() {
             alt="Fachada da Willian Adega Elétrica"
             width={1280}
             height={1169}
-            className="relative aspect-square w-full rounded-3xl object-cover shadow-glow"
+            className="relative aspect-square w-full rounded-3xl border border-white/10 object-cover shadow-glow"
           />
         </div>
       </section>
 
-      <section id="cardapio" className="mx-auto max-w-6xl px-5 pb-24">
-        <h2 className="text-2xl font-extrabold md:text-3xl">Cardápio</h2>
-        <div className="mt-6 flex gap-3 overflow-x-auto pb-2">
+      <section id="cardapio" className="mx-auto max-w-6xl scroll-mt-24 px-5 pb-24">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <h2 className="text-2xl font-extrabold md:text-3xl">Cardápio</h2>
+          <span className="text-xs font-medium text-muted-foreground">
+            {list.length} {list.length === 1 ? "item disponível" : "itens disponíveis"}
+          </span>
+        </div>
+
+        <div className="no-scrollbar mt-6 flex gap-3 overflow-x-auto pb-2">
           {chips.map(({ name, icon: Icon }) => (
             <Button
               variant="ghost"
               key={name}
               onClick={() => setCat(name)}
-              className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+              className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition duration-200 ${
                 cat === name
-                  ? "border-primary bg-electric text-primary-foreground"
-                  : "bg-card hover:border-primary"
+                  ? "border-primary bg-electric text-primary-foreground shadow-sm"
+                  : "border-border/80 bg-card/90 hover:border-primary/70"
               }`}
             >
               <Icon className="h-4 w-4" /> {name}
@@ -534,18 +560,26 @@ function Index() {
             return (
               <div
                 key={p.id}
-                className={`relative flex flex-col rounded-2xl border bg-card p-4 transition ${isOutOfStock ? "opacity-75 border-border" : "hover:border-primary"}`}
+                className={`group relative flex flex-col rounded-2xl border bg-card/95 p-4 backdrop-blur-sm transition-all duration-300 ${
+                  isOutOfStock
+                    ? "border-border/60 opacity-75"
+                    : "border-border/80 hover:-translate-y-0.5 hover:border-primary/70 hover:shadow-xl hover:shadow-black/30"
+                }`}
               >
                 {isOutOfStock && (
-                  <span className="absolute top-3 right-3 z-10 rounded-full bg-destructive/90 px-2.5 py-0.5 text-xs font-bold text-destructive-foreground shadow-sm">
+                  <span className="absolute right-3 top-3 z-10 rounded-full bg-destructive/90 px-2.5 py-0.5 text-xs font-bold text-destructive-foreground shadow-sm">
                     Indisponível
                   </span>
                 )}
-                <ProductPhoto url={p.image_url} name={p.name} className={`aspect-square w-full ${isOutOfStock ? "grayscale-[40%]" : ""}`} />
+                <ProductPhoto
+                  url={p.image_url}
+                  name={p.name}
+                  className={`aspect-square w-full ${isOutOfStock ? "grayscale-[40%]" : ""}`}
+                />
                 <h3 className="mt-4 font-sans text-base font-bold">{p.name}</h3>
                 <p className="text-sm text-muted-foreground">{p.description}</p>
                 <div className="mt-auto flex items-center justify-between pt-4">
-                  <span className="text-lg font-bold">{brl(p.price)}</span>
+                  <span className="text-lg font-bold text-foreground">{brl(p.price)}</span>
                   {isOutOfStock ? (
                     <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-muted-foreground">
                       Indisponível
@@ -555,7 +589,7 @@ function Index() {
                       variant="ghost"
                       onClick={() => change(p.id, 1)}
                       aria-label={`Adicionar ${p.name}`}
-                      className="grid h-9 w-9 place-items-center rounded-full bg-electric text-primary-foreground"
+                      className="grid h-9 w-9 place-items-center rounded-full bg-electric text-primary-foreground shadow-sm transition hover:scale-105"
                     >
                       <Plus className="h-5 w-5" />
                     </Button>
@@ -587,8 +621,112 @@ function Index() {
         </div>
       </section>
 
-      <footer className="border-t py-8 text-center text-sm text-muted-foreground">
-        Willian Adega Elétrica · Venda proibida para menores de 18 anos · Beba com moderação
+      {/* Rodapé Moderno com Logo, Sobre Nós, WhatsApp e Instagram */}
+      <footer id="sobre" className="scroll-mt-20 border-t border-border/70 bg-card/60 backdrop-blur-md">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-3">
+          {/* Coluna 1: Logo & Identidade */}
+          <div className="space-y-4">
+            <Link
+              to="/"
+              onClick={scrollToTop}
+              title="Voltar ao topo do site"
+              className="inline-flex items-center gap-3 transition hover:opacity-90"
+            >
+              <span className="grid h-12 w-12 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-xl text-foreground shadow-glow">
+                W
+              </span>
+              <div>
+                <span className="block font-display text-base font-extrabold tracking-tight text-foreground">
+                  WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Bebida gelada na sua porta
+                </span>
+              </div>
+            </Link>
+            <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+              Cervejas, destilados, vinhos, energéticos e gelo com entrega rápida e atendimento de
+              primeira todos os dias.
+            </p>
+            <button
+              type="button"
+              onClick={scrollToTop}
+              className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary hover:underline"
+            >
+              ↑ Voltar ao topo
+            </button>
+          </div>
+
+          {/* Coluna 2: Sobre Nós */}
+          <div className="space-y-3">
+            <h3 className="font-display text-base font-extrabold uppercase tracking-wider text-foreground">
+              Sobre Nós
+            </h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              A <strong className="text-foreground">Willian Adega Elétrica</strong> nasceu para
+              levar as melhores bebidas sempre trincando de geladas direto até você, com rapidez,
+              preço justo e variedade completa para o seu momento.
+            </p>
+            <p className="text-xs text-muted-foreground/80">
+              <Clock className="mr-1 inline h-3.5 w-3.5 text-primary" />
+              Aberto todos os dias, das 10h às 02h.
+            </p>
+          </div>
+
+          {/* Coluna 3: Contato (WhatsApp & Instagram) */}
+          <div className="space-y-3">
+            <h3 className="font-display text-base font-extrabold uppercase tracking-wider text-foreground">
+              Fale Conosco & Redes
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              Tire dúvidas, acompanhe novidades ou faça seu pedido pelos nossos canais oficiais:
+            </p>
+            <div className="flex flex-col gap-2.5 pt-1">
+              <a
+                href={`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent("Olá! Vim pelo site da Willian Adega Elétrica.")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-3 rounded-xl border border-border/80 bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition hover:border-[#25D366] hover:text-[#25D366]"
+              >
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#25D366]/15 text-[#25D366]">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                    <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.126.556 4.124 1.529 5.856l-1.529 5.584 5.729-1.503c1.693.922 3.633 1.449 5.697 1.449 6.627 0 12-5.373 12-12s-5.373-12-11.426-11.386z" />
+                  </svg>
+                </span>
+                <div>
+                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    WhatsApp
+                  </span>
+                  <span>{WHATSAPP_DISPLAY}</span>
+                </div>
+              </a>
+
+              <a
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-3 rounded-xl border border-border/80 bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition hover:border-pink-500 hover:text-pink-400"
+              >
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-tr from-[#f09433]/20 via-[#dc2743]/20 to-[#bc1888]/20 text-pink-400">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                  </svg>
+                </span>
+                <div>
+                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Instagram
+                  </span>
+                  <span>@hamster.81461520</span>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-border/50 py-5 text-center text-xs text-muted-foreground">
+          © {new Date().getFullYear()} Willian Adega Elétrica · Venda proibida para menores de 18
+          anos · Beba com moderação
+        </div>
       </footer>
 
       {open && (
@@ -664,7 +802,7 @@ function Index() {
                 </section>
               )}
             </div>
-            <div className="border-t pt-4 space-y-3">
+            <div className="space-y-3 border-t pt-4">
               <div className="flex justify-between text-lg font-bold">
                 <span>Total</span>
                 <span className="text-primary">{brl(total)}</span>
@@ -675,7 +813,7 @@ function Index() {
                   setOpen(false);
                   navigate({ to: "/entrar" });
                 }}
-                className="w-full rounded-full bg-electric py-3.5 font-bold text-primary-foreground shadow-glow disabled:opacity-40 flex items-center justify-center gap-2"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-electric py-3.5 font-bold text-primary-foreground shadow-glow disabled:opacity-40"
               >
                 <ShoppingBag className="h-5 w-5" /> Finalizar no Site
               </Button>
@@ -683,7 +821,7 @@ function Index() {
                 variant="outline"
                 disabled={!items.length || pending}
                 onClick={handleWhatsAppCheckout}
-                className="w-full rounded-full border-green-600/40 text-green-500 hover:bg-green-600/10 hover:text-green-400 font-bold flex items-center justify-center gap-2"
+                className="flex w-full items-center justify-center gap-2 rounded-full border-green-600/40 font-bold text-green-500 hover:bg-green-600/10 hover:text-green-400"
               >
                 Finalizar no WhatsApp
               </Button>
@@ -703,6 +841,13 @@ function Index() {
           setAuthGateOpen(false);
           setOpen(true);
         }}
+      />
+
+      {/* Modal Minha Conta com dados do cadastro do cliente */}
+      <AccountModal
+        open={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+        onSignOut={handleSignOut}
       />
 
       {/* Botões Flutuantes Instagram e WhatsApp */}

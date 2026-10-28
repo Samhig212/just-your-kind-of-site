@@ -28,6 +28,7 @@ import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { ProductPhoto } from "@/components/product-photo";
 import { AgeGateModal } from "@/components/age-gate-modal";
+import { AccountModal } from "@/components/account-modal";
 import { FloatingSocialButtons } from "@/components/floating-social-buttons";
 import { listProducts } from "@/lib/pdv.functions";
 import { submitStoreOrder } from "@/lib/store.functions";
@@ -148,15 +149,23 @@ function EntrarPage() {
   const [submitting, setSubmitting] = useState(false);
   const [requestKey, setRequestKey] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<{ id: string; total: number } | null>(null);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
 
   // Sync cart from window event or storage
   useEffect(() => {
     const handleCartUpdate = () => setCartState(getSavedCart());
+    const handleCustomerUpdate = () => {
+      setProfileState(getSavedCustomer());
+      const s = getCustomerSession();
+      setUserEmail(s?.email ?? null);
+    };
     window.addEventListener("cart-updated", handleCartUpdate);
     window.addEventListener("storage", handleCartUpdate);
+    window.addEventListener("customer-auth-updated", handleCustomerUpdate);
     return () => {
       window.removeEventListener("cart-updated", handleCartUpdate);
       window.removeEventListener("storage", handleCartUpdate);
+      window.removeEventListener("customer-auth-updated", handleCustomerUpdate);
     };
   }, []);
 
@@ -571,10 +580,15 @@ function EntrarPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Top Header */}
-      <header className="border-b bg-card shadow-sm">
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl shadow-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
           <div className="flex items-center gap-10">
-            <Link to="/" aria-label="Voltar ao site" className="flex items-center gap-2">
+            <Link
+              to="/"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              aria-label="Voltar ao topo do site"
+              className="flex items-center gap-2 transition hover:opacity-90"
+            >
               <Logo />
               <span className="hidden font-display text-base font-extrabold tracking-tight sm:inline">
                 WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
@@ -584,13 +598,26 @@ function EntrarPage() {
               <Link to="/" hash="cardapio" className="hover:text-primary">
                 Cardápio
               </Link>
-              <Link to="/" className="hover:text-primary">
+              <Link to="/" hash="sobre" className="hover:text-primary">
                 Sobre nós
               </Link>
             </nav>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            {userEmail && (
+              <button
+                type="button"
+                onClick={() => setAccountModalOpen(true)}
+                className="flex items-center gap-2 rounded-full border border-border/70 bg-card/80 py-1 pl-1 pr-2.5 text-xs font-bold transition hover:border-primary/70 sm:pl-3 sm:pr-1.5"
+                title="Minha Conta"
+              >
+                <span className="hidden sm:inline text-primary">Minha Conta</span>
+                <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-primary bg-electric font-display text-sm font-black text-primary-foreground">
+                  {((profile.name || userEmail).trim()[0] || "C").toUpperCase()}
+                </span>
+              </button>
+            )}
             <Link
               to="/"
               className="flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-primary"
@@ -1533,6 +1560,17 @@ function EntrarPage() {
       </main>
 
       <AgeGateModal />
+      <AccountModal
+        open={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+        onSignOut={() => {
+          clearCustomerSession();
+          setUserEmail(null);
+          supabase.auth.signOut();
+          setCurrentStep(0);
+          toast.success("Você saiu da conta.");
+        }}
+      />
       <FloatingSocialButtons />
     </div>
   );

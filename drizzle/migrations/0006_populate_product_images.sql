@@ -1,0 +1,37 @@
+-- Link product images uploaded to private storage bucket product-images
+UPDATE public.products SET image_path = '621de402-02c7-4a32-a71d-a1d507242416.jpeg' WHERE id = '621de402-02c7-4a32-a71d-a1d507242416' AND image_path IS NULL;
+UPDATE public.products SET image_path = '07171e66-f428-4da2-ad0f-15950dd1bfc9.jpeg' WHERE id = '07171e66-f428-4da2-ad0f-15950dd1bfc9' AND image_path IS NULL;
+UPDATE public.products SET image_path = '31f795a2-3b7a-49da-8a2b-940e9560fbec.jpeg' WHERE id = '31f795a2-3b7a-49da-8a2b-940e9560fbec' AND image_path IS NULL;
+UPDATE public.products SET image_path = '648ce8ec-7cb9-4f47-89a8-ca88c4095ca6.jpeg' WHERE id = '648ce8ec-7cb9-4f47-89a8-ca88c4095ca6' AND image_path IS NULL;
+UPDATE public.products SET image_path = '6a6c8b7f-8010-4939-a723-cbc259cdfcb0.jpeg' WHERE id = '6a6c8b7f-8010-4939-a723-cbc259cdfcb0' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'a93d1e19-f1bc-47a4-bd8a-63e550a12007.jpeg' WHERE id = 'a93d1e19-f1bc-47a4-bd8a-63e550a12007' AND image_path IS NULL;
+UPDATE public.products SET image_path = '4aa60907-14e4-42da-b7ea-e058e0931281.jpeg' WHERE id = '4aa60907-14e4-42da-b7ea-e058e0931281' AND image_path IS NULL;
+UPDATE public.products SET image_path = '776522c4-6033-44b9-b0ba-2c9f688ef900.jpeg' WHERE id = '776522c4-6033-44b9-b0ba-2c9f688ef900' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'd449ddab-df86-4f83-be00-d655b75573a7.webp' WHERE id = 'd449ddab-df86-4f83-be00-d655b75573a7' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'd488d69d-bfa4-4787-b3f7-9e347b5ee0c4.jpeg' WHERE id = 'd488d69d-bfa4-4787-b3f7-9e347b5ee0c4' AND image_path IS NULL;
+UPDATE public.products SET image_path = '91b2a484-1dd1-46a2-8838-84adac786a7a.jpeg' WHERE id = '91b2a484-1dd1-46a2-8838-84adac786a7a' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'dc5493b6-6e07-47b1-a1ed-dc4226140752.jpeg' WHERE id = 'dc5493b6-6e07-47b1-a1ed-dc4226140752' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'd13687bc-f0b3-48e3-8d8f-fe85cef10da8.jpeg' WHERE id = 'd13687bc-f0b3-48e3-8d8f-fe85cef10da8' AND image_path IS NULL;
+UPDATE public.products SET image_path = '8249898f-d309-40e4-a198-5665177a0e04.jpeg' WHERE id = '8249898f-d309-40e4-a198-5665177a0e04' AND image_path IS NULL;
+UPDATE public.products SET image_path = '37dcdd3e-5e71-4596-a78f-665d99de12ae.jpeg' WHERE id = '37dcdd3e-5e71-4596-a78f-665d99de12ae' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'a357dece-c367-4680-8a1d-125b237363c5.jpeg' WHERE id = 'a357dece-c367-4680-8a1d-125b237363c5' AND image_path IS NULL;
+UPDATE public.products SET image_path = '1a417049-c20d-4bfb-9288-7aab40e80f80.png' WHERE id = '1a417049-c20d-4bfb-9288-7aab40e80f80' AND image_path IS NULL;
+UPDATE public.products SET image_path = '6a61f8dd-d1c9-4391-b05d-9f3c0880eff3.jpeg' WHERE id = '6a61f8dd-d1c9-4391-b05d-9f3c0880eff3' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'a199d270-7c6f-48f3-8ded-fa137a9ee0a0.webp' WHERE id = 'a199d270-7c6f-48f3-8ded-fa137a9ee0a0' AND image_path IS NULL;
+UPDATE public.products SET image_path = '7e235a48-c3ef-4332-9c4d-8e34766ac075.webp' WHERE id = '7e235a48-c3ef-4332-9c4d-8e34766ac075' AND image_path IS NULL;
+UPDATE public.products SET image_path = '9475415b-6bd1-45b5-8a6b-e4060c1e8a4d.webp' WHERE id = '9475415b-6bd1-45b5-8a6b-e4060c1e8a4d' AND image_path IS NULL;
+UPDATE public.products SET image_path = '4b740def-b940-48c6-8997-3b0727119abf.webp' WHERE id = '4b740def-b940-48c6-8997-3b0727119abf' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'be65b991-989b-41ec-a5a9-fb10aa786c38.jpeg' WHERE id = 'be65b991-989b-41ec-a5a9-fb10aa786c38' AND image_path IS NULL;
+UPDATE public.products SET image_path = '13acdca2-f89b-4be5-87c9-2667f558f89f.jpeg' WHERE id = '13acdca2-f89b-4be5-87c9-2667f558f89f' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'baf05a8e-36bb-42d4-9d36-a251459ff1a5.png' WHERE id = 'baf05a8e-36bb-42d4-9d36-a251459ff1a5' AND image_path IS NULL;
+UPDATE public.products SET image_path = '4b821ac5-9dc8-4977-ae58-aa3b22cc694d.png' WHERE id = '4b821ac5-9dc8-4977-ae58-aa3b22cc694d' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'c59bffe1-3a40-446f-8438-93761189341c.jpeg' WHERE id = 'c59bffe1-3a40-446f-8438-93761189341c' AND image_path IS NULL;
+UPDATE public.products SET image_path = '94c19c5c-d206-4b40-81bd-05bb95982584.webp' WHERE id = '94c19c5c-d206-4b40-81bd-05bb95982584' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'd2321d13-3cde-4149-b340-f9ec298d5051.webp' WHERE id = 'd2321d13-3cde-4149-b340-f9ec298d5051' AND image_path IS NULL;
+UPDATE public.products SET image_path = '86f1583f-6b8d-4635-9d91-ed41f31aef0d.jpeg' WHERE id = '86f1583f-6b8d-4635-9d91-ed41f31aef0d' AND image_path IS NULL;
+UPDATE public.products SET image_path = '002816c0-5b8a-47fe-84ab-9c1c03a0f321.jpeg' WHERE id = '002816c0-5b8a-47fe-84ab-9c1c03a0f321' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'd4e4512e-a3f7-4aaa-b01e-86218b5ef001.jpeg' WHERE id = 'd4e4512e-a3f7-4aaa-b01e-86218b5ef001' AND image_path IS NULL;
+UPDATE public.products SET image_path = 'ea3ee76d-18a1-482b-88c8-6be4d2a23c04.jpeg' WHERE id = 'ea3ee76d-18a1-482b-88c8-6be4d2a23c04' AND image_path IS NULL;
+UPDATE public.products SET image_path = '508854e9-27a2-4afd-adac-fe25183fcf56.jpeg' WHERE id = '508854e9-27a2-4afd-adac-fe25183fcf56' AND image_path IS NULL;
+UPDATE public.products SET image_path = '281c2662-1b8c-47e5-802d-e55b0718ab6e.png' WHERE id = '281c2662-1b8c-47e5-802d-e55b0718ab6e' AND image_path IS NULL;
+
