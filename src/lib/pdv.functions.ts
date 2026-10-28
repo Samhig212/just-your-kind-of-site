@@ -118,7 +118,7 @@ export const createSale = createServerFn({ method: "POST" })
     const supabase = await assertAdmin(context);
     if (!data.items.length) throw new Error("Carrinho vazio.");
     const { data: result, error } = await supabase.rpc("submit_pos_sale", {
-      _req_key: data.requestKey,
+      _request_key: data.requestKey,
       _items: data.items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
       _payment_method: data.paymentMethod,
     });

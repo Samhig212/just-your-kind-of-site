@@ -71,8 +71,14 @@ function EntrarPage() {
         })
       : await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
-    if (res.error) return toast.error(signup ? "Não foi possível criar a conta." : "E-mail ou senha inválidos.");
-    if (signup && !res.data.session) return toast.success("Conta criada! Confirme pelo link no seu e-mail.");
+    if (res.error) {
+      toast.error(signup ? "Não foi possível criar a conta." : "E-mail ou senha inválidos.");
+      return;
+    }
+    if (signup && !res.data.session) {
+      toast.success("Conta criada! Confirme pelo link no seu e-mail.");
+      return;
+    }
     toast.success("Você entrou!");
     navigate({ to: "/" });
   };
