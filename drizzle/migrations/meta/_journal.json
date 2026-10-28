@@ -29,6 +29,13 @@
       "when": 1793115752045,
       "tag": "0003_idempotent_pos_checkout",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793147554454,
+      "tag": "0004_stock_delivery_order_editing",
+      "breakpoints": true
     }
   ]
 }

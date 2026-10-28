@@ -25,6 +25,7 @@ export type Database = {
           name: string
           price: number
           sort_order: number
+          stock_quantity: number | null
         }
         Insert: {
           active?: boolean
@@ -36,6 +37,7 @@ export type Database = {
           name: string
           price: number
           sort_order?: number
+          stock_quantity?: number | null
         }
         Update: {
           active?: boolean
@@ -47,6 +49,7 @@ export type Database = {
           name?: string
           price?: number
           sort_order?: number
+          stock_quantity?: number | null
         }
         Relationships: []
       }
@@ -95,6 +98,10 @@ export type Database = {
       sales: {
         Row: {
           created_at: string
+          customer_name: string | null
+          customer_phone: string | null
+          delivery_address: string | null
+          delivery_mode: string | null
           id: string
           payment_method: string
           request_key: string | null
@@ -105,6 +112,10 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          customer_name?: string | null
+          customer_phone?: string | null
+          delivery_address?: string | null
+          delivery_mode?: string | null
           id?: string
           payment_method: string
           request_key?: string | null
@@ -115,6 +126,10 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          customer_name?: string | null
+          customer_phone?: string | null
+          delivery_address?: string | null
+          delivery_mode?: string | null
           id?: string
           payment_method?: string
           request_key?: string | null
@@ -152,6 +167,7 @@ export type Database = {
         Args: { _items: Json; _payment_method: string }
         Returns: string
       }
+      delete_sale: { Args: { _sale_id: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -164,7 +180,16 @@ export type Database = {
         Returns: Json
       }
       submit_store_order: {
-        Args: { _items: Json; _payment_method?: string; _request_key: string }
+        Args: {
+          _delivery?: Json
+          _items: Json
+          _payment_method?: string
+          _req_key: string
+        }
+        Returns: Json
+      }
+      update_sale_items: {
+        Args: { _items: Json; _sale_id: string }
         Returns: Json
       }
     }
