@@ -27,7 +27,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   });
   const { data, error } = await supabasePublic
     .from("products")
-    .select("id, name, description, price, category, sort_order, image_path")
+    .select("id, name, description, price, category, sort_order, image_path, stock_quantity")
     .eq("active", true)
     .order("sort_order");
   if (error) throw new Error("Não foi possível carregar os produtos.");
@@ -71,6 +71,7 @@ export const saveProduct = createServerFn({ method: "POST" })
           .regex(/^[a-f0-9-]{36}\.(jpeg|png|webp)$/)
           .nullable()
           .optional(),
+        stockQuantity: z.number().int().min(0).max(99999).nullable().optional(),
       })
       .parse(input),
   )
@@ -83,6 +84,7 @@ export const saveProduct = createServerFn({ method: "POST" })
       category: data.category.trim(),
       active: data.active,
       ...(data.imagePath !== undefined ? { image_path: data.imagePath } : {}),
+      ...(data.stockQuantity !== undefined ? { stock_quantity: data.stockQuantity } : {}),
     };
     if (!payload.name || !(data.price >= 0)) throw new Error("Preencha nome e preço do produto.");
     const query = data.id
@@ -116,7 +118,7 @@ export const createSale = createServerFn({ method: "POST" })
     const supabase = await assertAdmin(context);
     if (!data.items.length) throw new Error("Carrinho vazio.");
     const { data: result, error } = await supabase.rpc("submit_pos_sale", {
-      _request_key: data.requestKey,
+      _req_key: data.requestKey,
       _items: data.items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
       _payment_method: data.paymentMethod,
     });
@@ -158,15 +160,25 @@ export const listTodaySales = createServerFn({ method: "GET" })
 
 export const updatePrices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { changes: { id: string; price: number }[] }) => input)
+  .inputValidator(
+    (input: { changes: { id: string; price?: number; stock?: number | null }[] }) => input,
+  )
   .handler(async ({ data, context }) => {
     const supabase = await assertAdmin(context);
     for (const c of data.changes) {
-      if (!(Number.isFinite(c.price) && c.price >= 0)) throw new Error("Preço inválido.");
-    }
-    for (const c of data.changes) {
-      const { error } = await supabase.from("products").update({ price: c.price }).eq("id", c.id);
-      if (error) throw new Error("Não foi possível salvar os preços.");
+      const fields: { price?: number; stock_quantity?: number | null } = {};
+      if (c.price !== undefined) {
+        if (!(Number.isFinite(c.price) && c.price >= 0)) throw new Error("Preço inválido.");
+        fields.price = c.price;
+      }
+      if (c.stock !== undefined) {
+        if (c.stock !== null && (!Number.isInteger(c.stock) || c.stock < 0))
+          throw new Error("Estoque inválido.");
+        fields.stock_quantity = c.stock;
+      }
+      if (!Object.keys(fields).length) continue;
+      const { error } = await supabase.from("products").update(fields).eq("id", c.id);
+      if (error) throw new Error("Não foi possível salvar as alterações.");
     }
     return { ok: true, count: data.changes.length };
   });
