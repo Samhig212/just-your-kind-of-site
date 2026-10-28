@@ -34,6 +34,18 @@ export function recommendations<T extends SuggestedProduct>(
     )
     .slice(0, 4);
 }
+export type DeliveryInfo = {
+  mode: "entrega" | "retirada";
+  name: string;
+  phone: string;
+  address?: string;
+};
+export function validDelivery(d: DeliveryInfo): boolean {
+  if (d.mode !== "entrega" && d.mode !== "retirada") return false;
+  if (!d.name.trim() || d.phone.trim().length < 8) return false;
+  if (d.mode === "entrega" && !(d.address ?? "").trim()) return false;
+  return true;
+}
 export function dayRange(day: string) {
   const start = new Date(`${day}T00:00:00-03:00`);
   return { start: start.toISOString(), end: new Date(start.getTime() + 86400000).toISOString() };

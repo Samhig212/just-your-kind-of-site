@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { recommendations, summarizeSales, dayRange } from "@/lib/store-rules";
+import { recommendations, summarizeSales, dayRange, validDelivery } from "@/lib/store-rules";
 describe("Complementary products", () => {
   const products = [
     { id: "beer", name: "Brahma", category: "Cervejas", price: 4.51 },
