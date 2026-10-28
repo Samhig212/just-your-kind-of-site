@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { UserCircle, Menu as MenuIcon, Search, Bike, Store, ArrowLeft, ChevronDown } from "lucide-react";
+import { UserCircle, Menu as MenuIcon, Search, Bike, Store, ArrowLeft, ChevronDown, ShoppingBag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DropdownMenu,
@@ -30,6 +30,14 @@ import { ProductPhoto } from "@/components/product-photo";
 import { recommendations, validDelivery, type DeliveryInfo } from "@/lib/store-rules";
 import { submitStoreOrder } from "@/lib/store.functions";
 import { listProducts } from "@/lib/pdv.functions";
+import {
+  getSavedCart,
+  saveCart,
+  clearCart,
+  getSavedCustomer,
+  toDeliveryInfo,
+  WHATSAPP_PHONE,
+} from "@/lib/cart";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
@@ -75,9 +83,10 @@ const catIcons: Record<string, typeof Beer> = {
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function Index() {
+  const navigate = useNavigate();
   const { data: products } = useSuspenseQuery(productsQueryOptions);
   const [cat, setCat] = useState<string | "Todos">("Todos");
-  const [cart, setCart] = useState<Record<string, number>>({});
+  const [cart, setCart] = useState<Record<string, number>>(() => getSavedCart());
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [payment, setPayment] = useState(
@@ -113,6 +122,16 @@ function Index() {
       sub.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    const onCartSync = () => setCart(getSavedCart());
+    window.addEventListener("cart-updated", onCartSync);
+    window.addEventListener("storage", onCartSync);
+    return () => {
+      window.removeEventListener("cart-updated", onCartSync);
+      window.removeEventListener("storage", onCartSync);
+    };
+  }, []);
   const pickCat = (c: string) => {
     setCat(c);
     document.getElementById("cardapio")?.scrollIntoView({ behavior: "smooth" });
@@ -137,6 +156,7 @@ function Index() {
       const n = { ...c };
       if (q <= 0) delete n[id];
       else n[id] = q;
+      saveCart(n);
       return n;
     });
   };
@@ -149,8 +169,22 @@ function Index() {
     address: "",
   });
 
-  const checkout = async (viaWhatsApp: boolean) => {
-    if (pending || !items.length || !validDelivery(delivery)) return;
+  const handleWhatsAppCheckout = () => {
+    const saved = getSavedCustomer();
+    const deliv = toDeliveryInfo(saved);
+    if (!validDelivery(deliv)) {
+      toast.info("Identifique-se e confira os dados de entrega para concluir.");
+      setOpen(false);
+      navigate({ to: "/entrar" });
+      return;
+    }
+    setDelivery(deliv);
+    checkout(true, deliv);
+  };
+
+  const checkout = async (viaWhatsApp: boolean, customDelivery?: DeliveryInfo) => {
+    const activeDelivery = customDelivery ?? delivery;
+    if (pending || !items.length || !validDelivery(activeDelivery)) return;
     const key = requestKey ?? crypto.randomUUID();
     setRequestKey(key);
     setPending(true);
@@ -161,7 +195,7 @@ function Index() {
           requestKey: key,
           items: items.map((i) => ({ productId: i.id, quantity: i.qty })),
           paymentMethod: payment,
-          delivery,
+          delivery: activeDelivery,
         },
       });
       if (viaWhatsApp) {
@@ -171,11 +205,11 @@ function Index() {
             .map((i) => `${i.qty}x ${i.name} (${i.description}) - ${brl(i.price * i.qty)}`)
             .join("\n") +
           `\n\nTotal: ${brl(order.total)}\nPagamento: ${payment}\n` +
-          (delivery.mode === "entrega"
-            ? `Entrega: ${delivery.address}\n`
+          (activeDelivery.mode === "entrega"
+            ? `Entrega: ${activeDelivery.address}\n`
             : "Retirada na loja\n") +
-          `Cliente: ${delivery.name} · ${delivery.phone}`;
-        const url = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
+          `Cliente: ${activeDelivery.name} · ${activeDelivery.phone}`;
+        const url = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`;
         if (popup) {
           popup.opener = null;
           popup.location.href = url;
@@ -186,6 +220,7 @@ function Index() {
           ? "Pedido registrado. Aguardando confirmação da loja."
           : "Pedido feito! A loja vai confirmar em instantes.",
       );
+      clearCart();
       setCart({});
       setStep("cart");
       setOpen(false);
@@ -483,33 +518,28 @@ function Index() {
                 </section>
               )}
             </div>
-            <div className="border-t pt-4">
-              <select
-                aria-label="Forma de pagamento"
-                value={payment}
-                onChange={(e) => {
-                  setPayment(e.target.value as typeof payment);
-                  setRequestKey(null);
-                }}
-                className="mb-3 w-full rounded-lg border bg-background p-2"
-              >
-                {["Não informado", "Dinheiro", "Pix", "Cartão de crédito", "Cartão de débito"].map(
-                  (p) => (
-                    <option key={p}>{p}</option>
-                  ),
-                )}
-              </select>
+            <div className="border-t pt-4 space-y-3">
               <div className="flex justify-between text-lg font-bold">
                 <span>Total</span>
-                <span>{brl(total)}</span>
+                <span className="text-primary">{brl(total)}</span>
               </div>
               <Button
-                variant="ghost"
                 disabled={!items.length || pending}
-                onClick={() => checkout(true)}
-                className="mt-4 w-full rounded-full bg-electric py-3 font-bold text-primary-foreground shadow-glow disabled:opacity-40"
+                onClick={() => {
+                  setOpen(false);
+                  navigate({ to: "/entrar" });
+                }}
+                className="w-full rounded-full bg-electric py-3.5 font-bold text-primary-foreground shadow-glow disabled:opacity-40 flex items-center justify-center gap-2"
               >
-                {pending ? "Registrando pedido..." : "Finalizar no WhatsApp"}
+                <ShoppingBag className="h-5 w-5" /> Finalizar no Site
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!items.length || pending}
+                onClick={handleWhatsAppCheckout}
+                className="w-full rounded-full border-green-600/40 text-green-500 hover:bg-green-600/10 hover:text-green-400 font-bold flex items-center justify-center gap-2"
+              >
+                Finalizar no WhatsApp
               </Button>
             </div>
           </aside>

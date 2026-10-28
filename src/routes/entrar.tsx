@@ -1,29 +1,86 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
-import { Mail, ArrowRight } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  Mail,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  Bike,
+  Store,
+  CreditCard,
+  QrCode,
+  Banknote,
+  Plus,
+  Minus,
+  Sparkles,
+  ShoppingBag,
+  UserCheck,
+  AlertCircle,
+  Clock,
+  Phone,
+  MapPin,
+} from "lucide-react";
 import { toast } from "sonner";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
+import { ProductPhoto } from "@/components/product-photo";
+import { listProducts } from "@/lib/pdv.functions";
+import { submitStoreOrder } from "@/lib/store.functions";
+import { validDelivery } from "@/lib/store-rules";
+import {
+  getSavedCart,
+  saveCart,
+  clearCart,
+  getSavedCustomer,
+  saveCustomer,
+  formatFullAddress,
+  formatPhone,
+  formatCep,
+  toDeliveryInfo,
+  WHATSAPP_PHONE,
+  type CustomerProfile,
+  type PaymentMethod,
+} from "@/lib/cart";
+
+const productsQueryOptions = queryOptions({
+  queryKey: ["products"],
+  queryFn: () => listProducts(),
+  staleTime: 30000,
+  refetchInterval: 60000,
+});
 
 export const Route = createFileRoute("/entrar")({
   head: () => ({
     meta: [
-      { title: "Entre ou cadastre-se — Willian Adega Elétrica" },
+      { title: "Finalizar Pedido — Willian Adega Elétrica" },
       {
         name: "description",
-        content: "Crie sua conta ou faça login para acompanhar seus pedidos na Willian Adega Elétrica.",
+        content: "Identifique-se e finalize seu pedido com entrega rápida ou retirada na loja.",
       },
-      { property: "og:title", content: "Entre ou cadastre-se — Willian Adega Elétrica" },
-      { property: "og:description", content: "Acompanhe seus pedidos e tenha benefícios exclusivos." },
+      { property: "og:title", content: "Finalizar Pedido — Willian Adega Elétrica" },
+      {
+        property: "og:description",
+        content: "Cervejas, destilados e gelo entregues na sua porta com total comodidade.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  loader: ({ context }) => context.queryClient.ensureQueryData(productsQueryOptions),
   component: EntrarPage,
 });
 
-const steps = ["Identifique-se", "Modo de entrega do pedido", "Forma de pagamento", "Confira seu pedido"];
+const steps = [
+  "Identifique-se",
+  "Modo de entrega do pedido",
+  "Forma de pagamento",
+  "Confira seu pedido",
+];
+
+const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function Logo({ size = "h-12 w-12 text-xl" }: { size?: string }) {
   return (
@@ -38,161 +95,1285 @@ function Logo({ size = "h-12 w-12 text-xl" }: { size?: string }) {
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden>
-      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+      <path
+        fill="#FFC107"
+        d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
+      />
+      <path
+        fill="#FF3D00"
+        d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"
+      />
+      <path
+        fill="#4CAF50"
+        d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"
+      />
+      <path
+        fill="#1976D2"
+        d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"
+      />
     </svg>
   );
 }
 
 function EntrarPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"choose" | "email">("choose");
-  const [signup, setSignup] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { data: products = [] } = useQuery(productsQueryOptions);
+  const submitOrderFn = useServerFn(submitStoreOrder);
 
-  const google = async () => {
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-    if (r.error) toast.error("Não foi possível entrar com Google.");
-    return undefined;
+  // Cart & Customer state
+  const [cart, setCartState] = useState<Record<string, number>>(() => getSavedCart());
+  const [profile, setProfileState] = useState<CustomerProfile>(() => getSavedCustomer());
+  const [currentStep, setCurrentStep] = useState(0);
+
+  // Auth state
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<"quick" | "account">("quick");
+  const [accountSubmode, setAccountSubmode] = useState<"choose" | "form">("choose");
+  const [signup, setSignup] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  // Address search state
+  const [searchingCep, setSearchingCep] = useState(false);
+
+  // Order submission state
+  const [submitting, setSubmitting] = useState(false);
+  const [requestKey, setRequestKey] = useState<string | null>(null);
+  const [completedOrder, setCompletedOrder] = useState<{ id: string; total: number } | null>(null);
+
+  // Sync cart from window event or storage
+  useEffect(() => {
+    const handleCartUpdate = () => setCartState(getSavedCart());
+    window.addEventListener("cart-updated", handleCartUpdate);
+    window.addEventListener("storage", handleCartUpdate);
+    return () => {
+      window.removeEventListener("cart-updated", handleCartUpdate);
+      window.removeEventListener("storage", handleCartUpdate);
+    };
+  }, []);
+
+  // Check auth session
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      const email = data.user?.email ?? null;
+      setUserEmail(email);
+      if (email && !profile.email) {
+        updateProfile({
+          email,
+          name:
+            profile.name ||
+            (data.user?.user_metadata?.["full_name"] as string | undefined) ||
+            (email.split("@")[0] ?? ""),
+        });
+      }
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      const email = s?.user?.email ?? null;
+      setUserEmail(email);
+      if (email && !profile.email) {
+        updateProfile({
+          email,
+          name:
+            profile.name ||
+            (s?.user?.user_metadata?.["full_name"] as string | undefined) ||
+            (email.split("@")[0] ?? ""),
+        });
+      }
+    });
+
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const updateProfile = (data: Partial<CustomerProfile>) => {
+    setProfileState((prev) => {
+      const updated = { ...prev, ...data };
+      saveCustomer(updated);
+      return updated;
+    });
   };
 
-  const submit = async (e: FormEvent) => {
+  const updateCartItem = (id: string, delta: number) => {
+    setRequestKey(null);
+    setCartState((prev) => {
+      const next = { ...prev };
+      const q = (next[id] ?? 0) + delta;
+      if (q <= 0) delete next[id];
+      else next[id] = q;
+      saveCart(next);
+      return next;
+    });
+  };
+
+  // Cart calculations
+  const cartItems = useMemo(
+    () =>
+      products
+        .filter((p) => cart[p.id])
+        .map((p) => ({
+          ...p,
+          qty: cart[p.id] ?? 0,
+        })),
+    [cart, products],
+  );
+
+  const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.qty, 0);
+  const deliveryFee = profile.mode === "entrega" ? 0 : 0; // Entrega grátis na adega
+  const orderTotal = subtotal + deliveryFee;
+
+  // Search CEP via ViaCEP
+  const searchCep = async (cepToSearch: string) => {
+    const cleanCep = cepToSearch.replace(/\D/g, "");
+    if (cleanCep.length !== 8) return;
+    setSearchingCep(true);
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${cleanCep}/json/`);
+      const data = await res.json();
+      if (!data.erro) {
+        updateProfile({
+          street: data.logradouro || profile.street,
+          neighborhood: data.bairro || profile.neighborhood,
+          city: data.localidade || profile.city,
+        });
+        toast.success("Endereço preenchido pelo CEP!");
+      } else {
+        toast.error("CEP não encontrado. Preencha o endereço manualmente.");
+      }
+    } catch {
+      // Ignora falha de rede da busca de CEP
+    } finally {
+      setSearchingCep(false);
+    }
+  };
+
+  // Auth handlers
+  const handleGoogleAuth = async () => {
+    const r = await lovable.auth.signInWithOAuth("google", {
+      redirect_uri: window.location.origin + "/entrar",
+    });
+    if (r.error) toast.error("Não foi possível entrar com Google.");
+  };
+
+  const handleEmailAuth = async (e: FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setAuthLoading(true);
     const res = signup
       ? await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: window.location.origin },
+          email: loginEmail,
+          password: loginPassword,
+          options: { emailRedirectTo: window.location.origin + "/entrar" },
         })
-      : await supabase.auth.signInWithPassword({ email, password });
-    setLoading(false);
+      : await supabase.auth.signInWithPassword({
+          email: loginEmail,
+          password: loginPassword,
+        });
+    setAuthLoading(false);
     if (res.error) {
       toast.error(signup ? "Não foi possível criar a conta." : "E-mail ou senha inválidos.");
       return;
     }
     if (signup && !res.data.session) {
-      toast.success("Conta criada! Confirme pelo link no seu e-mail.");
+      toast.success("Conta criada! Confirme pelo link enviado ao seu e-mail.");
       return;
     }
-    toast.success("Você entrou!");
-    navigate({ to: "/" });
+    toast.success("Você entrou com sucesso!");
+    const currentMail = res.data.user?.email || loginEmail;
+    setUserEmail(currentMail);
+    updateProfile({
+      email: currentMail,
+      name: profile.name || (currentMail.split("@")[0] ?? ""),
+    });
+    setCurrentStep(1);
   };
+
+  // Validation before advancing
+  const canAdvanceStep = (stepIdx: number): boolean => {
+    if (stepIdx === 0) {
+      // Identifique-se: nome e telefone obrigatórios
+      return Boolean(profile.name.trim() && profile.phone.replace(/\D/g, "").length >= 8);
+    }
+    if (stepIdx === 1) {
+      // Modo de entrega:
+      if (profile.mode === "retirada") return true;
+      return Boolean(profile.street.trim() && profile.number.trim());
+    }
+    if (stepIdx === 2) {
+      // Forma de pagamento
+      return Boolean(profile.paymentMethod);
+    }
+    return true;
+  };
+
+  const handleNextStep = () => {
+    if (!canAdvanceStep(currentStep)) {
+      if (currentStep === 0) {
+        toast.error("Por favor, preencha seu nome e celular para continuar.");
+      } else if (currentStep === 1 && profile.mode === "entrega") {
+        toast.error("Por favor, preencha a rua e o número de entrega.");
+      }
+      return;
+    }
+    setCurrentStep((prev) => Math.min(prev + 1, steps.length - 1));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handlePrevStep = () => {
+    setCurrentStep((prev) => Math.max(prev - 1, 0));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Submit order handler
+  const handleFinalize = async (viaWhatsApp: boolean) => {
+    if (submitting) return;
+    if (cartItems.length === 0) {
+      toast.error("Seu carrinho está vazio.");
+      return;
+    }
+
+    const delivery = toDeliveryInfo(profile);
+    if (!validDelivery(delivery)) {
+      toast.error("Dados de entrega ou identificação incompletos.");
+      return;
+    }
+
+    const key = requestKey ?? crypto.randomUUID();
+    setRequestKey(key);
+    setSubmitting(true);
+
+    const popup = viaWhatsApp ? window.open("about:blank", "_blank") : null;
+
+    try {
+      let finalPayment = profile.paymentMethod;
+      if (finalPayment === "Dinheiro" && profile.needsChange && profile.changeFor) {
+        finalPayment = `Dinheiro (Troco para ${profile.changeFor})` as PaymentMethod;
+      }
+
+      const order = await submitOrderFn({
+        data: {
+          requestKey: key,
+          items: cartItems.map((i) => ({ productId: i.id, quantity: i.qty })),
+          paymentMethod: profile.paymentMethod,
+          delivery,
+        },
+      });
+
+      if (viaWhatsApp) {
+        const lines = [
+          `⚡ *PEDIDO WILLIAN ADEGA ELÉTRICA*`,
+          `Código: *#${order.id.slice(0, 8).toUpperCase()}*`,
+          ``,
+          `🛒 *ITENS:*`,
+          ...cartItems.map(
+            (i) => `• ${i.qty}x ${i.name} (${i.description}) - ${brl(i.price * i.qty)}`,
+          ),
+          ``,
+          `💰 *Total:* ${brl(order.total)}`,
+          `💳 *Pagamento:* ${profile.paymentMethod}${
+            profile.paymentMethod === "Dinheiro" && profile.needsChange && profile.changeFor
+              ? ` (Troco para R$ ${profile.changeFor})`
+              : ""
+          }`,
+          ``,
+          profile.mode === "entrega"
+            ? `🛵 *Entrega:* ${delivery.address}`
+            : `🏪 *Retirada:* Na loja física da adega`,
+          `👤 *Cliente:* ${delivery.name} · ${profile.phone}`,
+        ];
+
+        const msg = lines.join("\n");
+        const url = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`;
+        if (popup) {
+          popup.opener = null;
+          popup.location.href = url;
+        } else {
+          window.location.href = url;
+        }
+      }
+
+      clearCart();
+      setCompletedOrder({ id: order.id, total: order.total });
+      toast.success(
+        viaWhatsApp
+          ? "Pedido registrado e enviado para o WhatsApp!"
+          : "Pedido registrado com sucesso no site!",
+      );
+    } catch (e) {
+      popup?.close();
+      toast.error(e instanceof Error ? e.message : "Não foi possível finalizar o pedido.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // If order is completed, show success screen
+  if (completedOrder) {
+    return (
+      <div className="min-h-screen bg-background">
+        <header className="border-b bg-card shadow-sm">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
+            <Link to="/" aria-label="Voltar ao início">
+              <Logo />
+            </Link>
+            <Link to="/" className="text-sm font-semibold hover:text-primary">
+              Voltar à Loja
+            </Link>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-xl px-5 py-16 text-center">
+          <div className="inline-grid h-20 w-20 place-items-center rounded-full bg-electric/20 text-electric">
+            <Sparkles className="h-10 w-10 text-primary" />
+          </div>
+
+          <h1 className="mt-6 font-display text-3xl font-extrabold text-foreground">
+            Pedido Realizado com Sucesso!
+          </h1>
+          <p className="mt-2 text-muted-foreground">
+            Recebemos o seu pedido e ele já está sendo preparado com muito carinho e bebidas
+            trincando de geladas!
+          </p>
+
+          <div className="mt-8 rounded-2xl border bg-card p-6 text-left shadow-glow">
+            <div className="flex items-center justify-between border-b pb-4">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                  Número do Pedido
+                </p>
+                <p className="font-mono text-xl font-bold text-primary">
+                  #{completedOrder.id.slice(0, 8).toUpperCase()}
+                </p>
+              </div>
+              <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold text-primary">
+                Aguardando confirmação
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-2 text-sm">
+              <p>
+                <span className="font-semibold text-muted-foreground">Cliente:</span> {profile.name}
+              </p>
+              <p>
+                <span className="font-semibold text-muted-foreground">Contato:</span>{" "}
+                {profile.phone}
+              </p>
+              <p>
+                <span className="font-semibold text-muted-foreground">Modo:</span>{" "}
+                {profile.mode === "entrega" ? "Entrega em domicílio" : "Retirada na loja"}
+              </p>
+              {profile.mode === "entrega" && (
+                <p>
+                  <span className="font-semibold text-muted-foreground">Endereço:</span>{" "}
+                  {formatFullAddress(profile)}
+                </p>
+              )}
+              <p>
+                <span className="font-semibold text-muted-foreground">Pagamento:</span>{" "}
+                {profile.paymentMethod}
+              </p>
+              <p className="border-t pt-2 text-base font-bold">
+                <span className="text-muted-foreground">Total:</span> {brl(completedOrder.total)}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Button
+              onClick={() => {
+                const msg = `Olá! Gostaria de acompanhar o pedido #${completedOrder.id.slice(0, 8).toUpperCase()} no valor de ${brl(completedOrder.total)}.`;
+                window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`);
+              }}
+              variant="outline"
+              className="flex-1 font-bold"
+            >
+              Falar com a Adega no WhatsApp
+            </Button>
+            <Button
+              onClick={() => {
+                setCompletedOrder(null);
+                navigate({ to: "/" });
+              }}
+              className="flex-1 bg-electric font-bold text-primary-foreground shadow-glow"
+            >
+              Fazer Novo Pedido
+            </Button>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Top Header */}
       <header className="border-b bg-card shadow-sm">
-        <div className="mx-auto flex max-w-6xl items-center gap-10 px-5 py-3">
-          <Link to="/" aria-label="Voltar ao site">
-            <Logo />
-          </Link>
-          <nav className="flex gap-8 text-sm text-muted-foreground">
-            <Link to="/" hash="cardapio" className="hover:text-primary">Produtos</Link>
-            <Link to="/" hash="cardapio" className="hidden hover:text-primary sm:inline">Área de entrega</Link>
-            <Link to="/" className="hidden hover:text-primary sm:inline">Sobre nós</Link>
-          </nav>
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
+          <div className="flex items-center gap-10">
+            <Link to="/" aria-label="Voltar ao site" className="flex items-center gap-2">
+              <Logo />
+              <span className="hidden font-display text-base font-extrabold tracking-tight sm:inline">
+                WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
+              </span>
+            </Link>
+            <nav className="hidden gap-8 text-sm text-muted-foreground md:flex">
+              <Link to="/" hash="cardapio" className="hover:text-primary">
+                Cardápio
+              </Link>
+              <Link to="/" className="hover:text-primary">
+                Sobre nós
+              </Link>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <Link
+              to="/"
+              className="flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-primary"
+            >
+              <ArrowLeft className="h-4 w-4" /> Voltar ao Cardápio
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-10 px-5 py-10 md:grid-cols-[1fr_2.3fr]">
+      {/* Main Grid: Steps navigation on Left, Active Step Content on Right */}
+      <main className="mx-auto grid max-w-6xl gap-8 px-5 py-8 md:grid-cols-[1fr_2.3fr]">
+        {/* Left Column: Progress Steps */}
         <section>
-          <h2 className="mb-6 font-sans text-2xl font-bold">Seus dados</h2>
-          <ol className="space-y-4">
-            {steps.map((s, i) => (
-              <li
-                key={s}
-                className={`relative flex items-center gap-4 rounded-xl bg-card px-5 py-4 ${
-                  i === 0 ? "border border-primary shadow-glow" : "opacity-40"
-                }`}
-              >
-                <span
-                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
-                    i === 0 ? "bg-electric text-primary-foreground" : "bg-muted text-muted-foreground"
+          <h2 className="mb-4 font-display text-xl font-bold">Processo do Pedido</h2>
+          <ol className="space-y-3">
+            {steps.map((stepName, i) => {
+              const isActive = i === currentStep;
+              const isPast = i < currentStep;
+              return (
+                <li
+                  key={stepName}
+                  onClick={() => {
+                    // Allow navigating back to already completed steps
+                    if (isPast) setCurrentStep(i);
+                  }}
+                  className={`relative flex items-center gap-4 rounded-xl border p-4 transition ${
+                    isActive
+                      ? "border-primary bg-card shadow-glow"
+                      : isPast
+                        ? "cursor-pointer border-border bg-card/60 hover:border-primary/50"
+                        : "opacity-40 border-border bg-card/30"
                   }`}
                 >
-                  {i + 1}
-                </span>
-                <span className={i === 0 ? "text-lg" : "text-sm"}>{s}</span>
-              </li>
-            ))}
+                  <span
+                    className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold transition ${
+                      isActive
+                        ? "bg-electric text-primary-foreground shadow-sm"
+                        : isPast
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {isPast ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`font-semibold ${
+                        isActive ? "text-base text-foreground" : "text-sm text-muted-foreground"
+                      }`}
+                    >
+                      {stepName}
+                    </p>
+                    {isActive && (
+                      <p className="text-xs text-primary font-medium">Etapa atual</p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ol>
+
+          {/* Quick Cart Summary in Sidebar */}
+          {cartItems.length > 0 && (
+            <div className="mt-6 rounded-2xl border bg-card p-4 shadow-sm">
+              <div className="flex items-center justify-between border-b pb-2">
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  <ShoppingBag className="h-4 w-4 text-primary" /> Carrinho ({cartItems.length})
+                </span>
+                <span className="font-bold text-primary">{brl(subtotal)}</span>
+              </div>
+              <ul className="mt-3 max-h-48 space-y-2 overflow-y-auto text-xs text-muted-foreground">
+                {cartItems.map((item) => (
+                  <li key={item.id} className="flex justify-between gap-2">
+                    <span className="truncate">
+                      {item.qty}x {item.name}
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {brl(item.price * item.qty)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
 
-        <section>
-          <h2 className="mb-6 font-sans text-2xl font-bold">Crie sua conta ou faça login</h2>
-          <div className="relative rounded-2xl border bg-card px-6 pb-8 pt-14 text-center">
-            <div className="absolute -top-6 left-1/2 -translate-x-1/2">
-              <Logo size="h-20 w-20 text-3xl" />
-            </div>
-            <h3 className="mt-4 font-sans text-2xl font-bold">Entre ou cadastre-se</h3>
-            <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">
-              Para acompanhar seus últimos pedidos, ver informações salvas e ainda ter benefícios
-              exclusivos.
-            </p>
+        {/* Right Column: Step Forms */}
+        <section className="rounded-2xl border bg-card p-6 shadow-glow sm:p-8">
+          {/* ============================================================ */}
+          {/* STEP 1: IDENTIFIQUE-SE                                       */}
+          {/* ============================================================ */}
+          {currentStep === 0 && (
+            <div>
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 place-items-center rounded-full bg-electric/20 text-primary">
+                  <UserCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-2xl font-bold">1. Identifique-se</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Informe seus dados para contato e emissão do pedido.
+                  </p>
+                </div>
+              </div>
 
-            {mode === "choose" ? (
-              <div className="mx-auto mt-6 max-w-xl space-y-3">
-                <Button
-                  variant="outline"
-                  onClick={google}
-                  className="relative h-11 w-full font-bold uppercase"
+              {userEmail ? (
+                /* Authenticated user view */
+                <div className="mt-6 space-y-4">
+                  <div className="flex items-center justify-between rounded-xl border border-primary/40 bg-primary/10 p-4">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="h-6 w-6 text-primary" />
+                      <div>
+                        <p className="text-sm font-bold text-foreground">Conectado com sucesso</p>
+                        <p className="text-xs text-muted-foreground">{userEmail}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => supabase.auth.signOut()}
+                      className="text-xs font-semibold text-destructive underline"
+                    >
+                      Sair
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Nome Completo *
+                      </label>
+                      <input
+                        type="text"
+                        value={profile.name}
+                        onChange={(e) => updateProfile({ name: e.target.value })}
+                        placeholder="Ex: João da Silva"
+                        className="mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        WhatsApp / Celular com DDD *
+                      </label>
+                      <input
+                        type="tel"
+                        value={profile.phone}
+                        onChange={(e) => updateProfile({ phone: formatPhone(e.target.value) })}
+                        placeholder="(11) 99999-9999"
+                        className="mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <Button
+                    onClick={handleNextStep}
+                    className="mt-4 h-12 w-full rounded-full bg-electric font-bold text-primary-foreground shadow-glow"
+                  >
+                    Avançar para Entrega <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                /* Unauthenticated: Quick identification or Account tabs */
+                <div className="mt-6">
+                  {/* Mode switch */}
+                  <div className="flex rounded-xl bg-secondary p-1">
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode("quick")}
+                      className={`flex-1 rounded-lg py-2 text-sm font-bold transition ${
+                        authMode === "quick"
+                          ? "bg-card text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Identificação Rápida
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode("account")}
+                      className={`flex-1 rounded-lg py-2 text-sm font-bold transition ${
+                        authMode === "account"
+                          ? "bg-card text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Entrar / Cadastrar
+                    </button>
+                  </div>
+
+                  {authMode === "quick" ? (
+                    <div className="mt-5 space-y-4">
+                      <p className="text-xs text-muted-foreground">
+                        Sem senhas complicadas. Preencha seus dados rápidos para receber o pedido:
+                      </p>
+                      <div>
+                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                          Nome Completo *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={profile.name}
+                          onChange={(e) => updateProfile({ name: e.target.value })}
+                          placeholder="Ex: Carlos Eduardo"
+                          className="mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                          WhatsApp / Telefone para contato *
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          value={profile.phone}
+                          onChange={(e) => updateProfile({ phone: formatPhone(e.target.value) })}
+                          placeholder="(11) 99999-9999"
+                          className="mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                          E-mail (opcional)
+                        </label>
+                        <input
+                          type="email"
+                          value={profile.email}
+                          onChange={(e) => updateProfile({ email: e.target.value })}
+                          placeholder="carlos@email.com"
+                          className="mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                        />
+                      </div>
+
+                      <Button
+                        onClick={handleNextStep}
+                        className="mt-2 h-12 w-full rounded-full bg-electric font-bold text-primary-foreground shadow-glow"
+                      >
+                        Avançar para Entrega <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="mt-5">
+                      {accountSubmode === "choose" ? (
+                        <div className="space-y-3">
+                          <Button
+                            variant="outline"
+                            onClick={handleGoogleAuth}
+                            className="relative h-11 w-full font-bold uppercase"
+                          >
+                            <span className="absolute left-4">
+                              <GoogleIcon />
+                            </span>
+                            Continuar com Google
+                          </Button>
+                          <Button
+                            onClick={() => setAccountSubmode("form")}
+                            className="relative h-11 w-full font-bold uppercase"
+                          >
+                            <Mail className="absolute left-4 h-4 w-4" />
+                            Entrar com E-mail e Senha
+                          </Button>
+                        </div>
+                      ) : (
+                        <form onSubmit={handleEmailAuth} className="space-y-3">
+                          <input
+                            type="email"
+                            required
+                            placeholder="Seu e-mail"
+                            value={loginEmail}
+                            onChange={(e) => setLoginEmail(e.target.value)}
+                            className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary"
+                          />
+                          <input
+                            type="password"
+                            required
+                            minLength={6}
+                            placeholder="Sua senha"
+                            value={loginPassword}
+                            onChange={(e) => setLoginPassword(e.target.value)}
+                            className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary"
+                          />
+                          <Button
+                            type="submit"
+                            disabled={authLoading}
+                            className="h-11 w-full font-bold uppercase"
+                          >
+                            {authLoading ? "Aguarde..." : signup ? "Criar conta" : "Entrar"}
+                          </Button>
+                          <div className="flex justify-between text-xs">
+                            <button
+                              type="button"
+                              className="text-primary hover:underline"
+                              onClick={() => setSignup(!signup)}
+                            >
+                              {signup ? "Já possuo uma conta" : "Criar uma nova conta"}
+                            </button>
+                            <button
+                              type="button"
+                              className="text-muted-foreground hover:underline"
+                              onClick={() => setAccountSubmode("choose")}
+                            >
+                              Voltar
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ============================================================ */}
+          {/* STEP 2: MODO DE ENTREGA                                      */}
+          {/* ============================================================ */}
+          {currentStep === 1 && (
+            <div>
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 place-items-center rounded-full bg-electric/20 text-primary">
+                  <Bike className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-2xl font-bold">2. Modo de Entrega</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Como você prefere receber suas bebidas?
+                  </p>
+                </div>
+              </div>
+
+              {/* Delivery mode selection */}
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <div
+                  onClick={() => updateProfile({ mode: "entrega" })}
+                  className={`cursor-pointer rounded-2xl border p-4 transition ${
+                    profile.mode === "entrega"
+                      ? "border-primary bg-primary/10 shadow-glow"
+                      : "border-border bg-card/60 hover:border-primary/40"
+                  }`}
                 >
-                  <span className="absolute left-4"><GoogleIcon /></span>
-                  Continuar com Google
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 font-bold">
+                      <Bike className="h-5 w-5 text-primary" /> Entrega em Domicílio
+                    </span>
+                    <span className="rounded-full bg-electric/20 px-2.5 py-0.5 text-xs font-bold text-primary">
+                      30-50 min
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Entregamos na sua casa com bebidas super geladas no conforto do seu sofá.
+                  </p>
+                </div>
+
+                <div
+                  onClick={() => updateProfile({ mode: "retirada" })}
+                  className={`cursor-pointer rounded-2xl border p-4 transition ${
+                    profile.mode === "retirada"
+                      ? "border-primary bg-primary/10 shadow-glow"
+                      : "border-border bg-card/60 hover:border-primary/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 font-bold">
+                      <Store className="h-5 w-5 text-primary" /> Retirada no Balcão
+                    </span>
+                    <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-bold text-foreground">
+                      Grátis · 15 min
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Retire direto na nossa loja sem fila: balcão Willian Adega Elétrica.
+                  </p>
+                </div>
+              </div>
+
+              {/* Form conditional on mode */}
+              {profile.mode === "entrega" ? (
+                <div className="mt-6 space-y-3 rounded-2xl border bg-background/50 p-5">
+                  <h4 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                    <MapPin className="h-4 w-4 text-primary" /> Endereço de Entrega
+                  </h4>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="sm:col-span-1">
+                      <label className="text-xs font-semibold text-muted-foreground">CEP</label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={profile.cep}
+                          onChange={(e) => {
+                            const formatted = formatCep(e.target.value);
+                            updateProfile({ cep: formatted });
+                            if (formatted.replace(/\D/g, "").length === 8) {
+                              searchCep(formatted);
+                            }
+                          }}
+                          placeholder="00000-000"
+                          className="h-10 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="text-xs font-semibold text-muted-foreground">
+                        Rua / Avenida *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={profile.street}
+                        onChange={(e) => updateProfile({ street: e.target.value })}
+                        placeholder="Ex: Av. Paulista"
+                        className="h-10 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground">
+                        Número *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={profile.number}
+                        onChange={(e) => updateProfile({ number: e.target.value })}
+                        placeholder="123"
+                        className="h-10 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground">
+                        Complemento
+                      </label>
+                      <input
+                        type="text"
+                        value={profile.complement}
+                        onChange={(e) => updateProfile({ complement: e.target.value })}
+                        placeholder="Apto 42, Bloco B"
+                        className="h-10 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground">Bairro</label>
+                      <input
+                        type="text"
+                        value={profile.neighborhood}
+                        onChange={(e) => updateProfile({ neighborhood: e.target.value })}
+                        placeholder="Bairro"
+                        className="h-10 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground">Cidade</label>
+                      <input
+                        type="text"
+                        value={profile.city}
+                        onChange={(e) => updateProfile({ city: e.target.value })}
+                        placeholder="São Paulo"
+                        className="h-10 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground">
+                        Ponto de Referência
+                      </label>
+                      <input
+                        type="text"
+                        value={profile.reference}
+                        onChange={(e) => updateProfile({ reference: e.target.value })}
+                        placeholder="Próximo à padaria, portão preto"
+                        className="h-10 w-full rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-6 rounded-2xl border border-dashed border-primary/50 bg-primary/5 p-5">
+                  <h4 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                    <Store className="h-4 w-4 text-primary" /> Endereço para Retirada
+                  </h4>
+                  <p className="mt-2 text-sm text-foreground">
+                    <strong>Willian Adega Elétrica</strong>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Balcão Principal da Adega · Bebidas geladas separadas com agilidade.
+                  </p>
+                  <div className="mt-3 flex items-center gap-2 text-xs text-primary font-medium">
+                    <Clock className="h-3.5 w-3.5" />
+                    Horário de atendimento: Segunda a Domingo, das 10h às 02h.
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-6 flex gap-3">
+                <Button variant="outline" onClick={handlePrevStep} className="font-semibold">
+                  Voltar
                 </Button>
                 <Button
-                  onClick={() => setMode("email")}
-                  className="relative h-11 w-full font-bold uppercase"
+                  onClick={handleNextStep}
+                  className="flex-1 bg-electric font-bold text-primary-foreground shadow-glow"
                 >
-                  <Mail className="absolute left-4" />
-                  Continuar com e-mail
+                  Avançar para Pagamento <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </div>
-            ) : (
-              <form onSubmit={submit} className="mx-auto mt-6 max-w-xl space-y-3 text-left">
-                <input
-                  type="email"
-                  required
-                  placeholder="Seu e-mail"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="h-11 w-full rounded-lg border bg-background px-3"
-                />
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  placeholder="Senha"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="h-11 w-full rounded-lg border bg-background px-3"
-                />
-                <Button type="submit" disabled={loading} className="h-11 w-full font-bold uppercase">
-                  {loading ? "Aguarde..." : signup ? "Criar conta" : "Entrar"}
-                </Button>
-                <div className="flex justify-between text-sm">
-                  <button type="button" className="text-primary" onClick={() => setSignup(!signup)}>
-                    {signup ? "Já tenho conta" : "Criar uma conta"}
-                  </button>
-                  <button type="button" className="text-muted-foreground" onClick={() => setMode("choose")}>
-                    Voltar
-                  </button>
-                </div>
-              </form>
-            )}
+            </div>
+          )}
 
-            <Link
-              to="/"
-              hash="cardapio"
-              className="mt-8 inline-flex items-center gap-1 text-sm font-bold hover:text-primary"
-            >
-              Continuar sem uma conta <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
+          {/* ============================================================ */}
+          {/* STEP 3: FORMA DE PAGAMENTO                                   */}
+          {/* ============================================================ */}
+          {currentStep === 2 && (
+            <div>
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 place-items-center rounded-full bg-electric/20 text-primary">
+                  <CreditCard className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-2xl font-bold">3. Forma de Pagamento</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Escolha como deseja pagar ao receber ou retirar seu pedido.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {/* Pix */}
+                <div
+                  onClick={() => updateProfile({ paymentMethod: "Pix" })}
+                  className={`cursor-pointer rounded-2xl border p-4 transition ${
+                    profile.paymentMethod === "Pix"
+                      ? "border-primary bg-primary/10 shadow-glow"
+                      : "border-border bg-card/60 hover:border-primary/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 font-bold text-foreground">
+                      <QrCode className="h-5 w-5 text-primary" /> Pix
+                    </span>
+                    <span className="rounded-full bg-electric/20 px-2 py-0.5 text-xs font-bold text-primary">
+                      Instantâneo
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    QR Code e chave Pix gerados na confirmação ou pago no ato da entrega.
+                  </p>
+                </div>
+
+                {/* Cartão de Crédito */}
+                <div
+                  onClick={() => updateProfile({ paymentMethod: "Cartão de crédito" })}
+                  className={`cursor-pointer rounded-2xl border p-4 transition ${
+                    profile.paymentMethod === "Cartão de crédito"
+                      ? "border-primary bg-primary/10 shadow-glow"
+                      : "border-border bg-card/60 hover:border-primary/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 font-bold text-foreground">
+                      <CreditCard className="h-5 w-5 text-primary" /> Cartão de Crédito
+                    </span>
+                    <span className="text-xs text-muted-foreground">Maquininha</span>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Pagamento na maquininha na entrega ou retirada (Visa, Master, Elo, etc.).
+                  </p>
+                </div>
+
+                {/* Cartão de Débito */}
+                <div
+                  onClick={() => updateProfile({ paymentMethod: "Cartão de débito" })}
+                  className={`cursor-pointer rounded-2xl border p-4 transition ${
+                    profile.paymentMethod === "Cartão de débito"
+                      ? "border-primary bg-primary/10 shadow-glow"
+                      : "border-border bg-card/60 hover:border-primary/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 font-bold text-foreground">
+                      <CreditCard className="h-5 w-5 text-primary" /> Cartão de Débito
+                    </span>
+                    <span className="text-xs text-muted-foreground">Maquininha</span>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Pagamento com cartão de débito na maquininha na entrega ou retirada.
+                  </p>
+                </div>
+
+                {/* Dinheiro */}
+                <div
+                  onClick={() => updateProfile({ paymentMethod: "Dinheiro" })}
+                  className={`cursor-pointer rounded-2xl border p-4 transition ${
+                    profile.paymentMethod === "Dinheiro"
+                      ? "border-primary bg-primary/10 shadow-glow"
+                      : "border-border bg-card/60 hover:border-primary/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 font-bold text-foreground">
+                      <Banknote className="h-5 w-5 text-primary" /> Dinheiro
+                    </span>
+                    <span className="text-xs text-muted-foreground">Espécie</span>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Pagamento em notas na entrega ou no balcão da adega.
+                  </p>
+                </div>
+              </div>
+
+              {/* Troco option if Dinheiro */}
+              {profile.paymentMethod === "Dinheiro" && (
+                <div className="mt-4 rounded-xl border bg-background/50 p-4">
+                  <label className="flex items-center gap-2 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={profile.needsChange}
+                      onChange={(e) => updateProfile({ needsChange: e.target.checked })}
+                      className="h-4 w-4 rounded accent-primary"
+                    />
+                    Precisa de troco?
+                  </label>
+                  {profile.needsChange && (
+                    <div className="mt-3">
+                      <label className="text-xs font-semibold text-muted-foreground">
+                        Troco para quanto?
+                      </label>
+                      <input
+                        type="text"
+                        value={profile.changeFor}
+                        onChange={(e) => updateProfile({ changeFor: e.target.value })}
+                        placeholder="Ex: R$ 50,00 ou R$ 100,00"
+                        className="mt-1 h-10 w-full max-w-xs rounded-lg border bg-background px-3 text-sm focus:border-primary outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-6 flex gap-3">
+                <Button variant="outline" onClick={handlePrevStep} className="font-semibold">
+                  Voltar
+                </Button>
+                <Button
+                  onClick={handleNextStep}
+                  className="flex-1 bg-electric font-bold text-primary-foreground shadow-glow"
+                >
+                  Conferir Pedido <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================ */}
+          {/* STEP 4: CONFIRA SEU PEDIDO                                   */}
+          {/* ============================================================ */}
+          {currentStep === 3 && (
+            <div>
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 place-items-center rounded-full bg-electric/20 text-primary">
+                  <ShoppingBag className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-2xl font-bold">4. Confira seu Pedido</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Revise todos os itens e detalhes antes de finalizar.
+                  </p>
+                </div>
+              </div>
+
+              {cartItems.length === 0 ? (
+                <div className="my-10 text-center">
+                  <AlertCircle className="mx-auto h-12 w-12 text-muted-foreground" />
+                  <h4 className="mt-3 font-bold text-lg">Seu carrinho está vazio</h4>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Adicione itens ao seu carrinho para finalizar o pedido.
+                  </p>
+                  <Button
+                    onClick={() => navigate({ to: "/" })}
+                    className="mt-4 bg-electric font-bold text-primary-foreground shadow-glow"
+                  >
+                    Explorar Cardápio
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-6 space-y-6">
+                  {/* Products list */}
+                  <div className="rounded-2xl border bg-background/50 p-4">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Itens Escolhidos ({cartItems.length})
+                    </h4>
+                    <div className="mt-3 divide-y">
+                      {cartItems.map((item) => (
+                        <div key={item.id} className="flex items-center justify-between py-3">
+                          <div className="flex items-center gap-3">
+                            <ProductPhoto
+                              url={item.image_url}
+                              name={item.name}
+                              className="h-12 w-12 rounded-lg"
+                            />
+                            <div>
+                              <p className="font-bold text-sm text-foreground">{item.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {brl(item.price)} cada
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5">
+                              <button
+                                type="button"
+                                onClick={() => updateCartItem(item.id, -1)}
+                                className="text-muted-foreground hover:text-foreground"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="w-5 text-center text-xs font-bold">{item.qty}</span>
+                              <button
+                                type="button"
+                                onClick={() => updateCartItem(item.id, 1)}
+                                className="text-primary hover:text-primary/80"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                            <span className="min-w-16 text-right font-bold text-sm">
+                              {brl(item.price * item.qty)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Summary of Customer, Delivery and Payment */}
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="rounded-xl border bg-card p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase text-muted-foreground">
+                          Cliente
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCurrentStep(0)}
+                          className="text-xs font-bold text-primary hover:underline"
+                        >
+                          Alterar
+                        </button>
+                      </div>
+                      <p className="mt-2 text-sm font-semibold">{profile.name}</p>
+                      <p className="text-xs text-muted-foreground">{profile.phone}</p>
+                      {profile.email && (
+                        <p className="text-xs text-muted-foreground truncate">{profile.email}</p>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border bg-card p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase text-muted-foreground">
+                          Entrega
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCurrentStep(1)}
+                          className="text-xs font-bold text-primary hover:underline"
+                        >
+                          Alterar
+                        </button>
+                      </div>
+                      <p className="mt-2 text-sm font-semibold">
+                        {profile.mode === "entrega" ? "🛵 Entrega rápida" : "🏪 Retirada no balcão"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {profile.mode === "entrega"
+                          ? formatFullAddress(profile)
+                          : "Willian Adega Elétrica"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border bg-card p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase text-muted-foreground">
+                          Pagamento
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCurrentStep(2)}
+                          className="text-xs font-bold text-primary hover:underline"
+                        >
+                          Alterar
+                        </button>
+                      </div>
+                      <p className="mt-2 text-sm font-semibold">{profile.paymentMethod}</p>
+                      {profile.paymentMethod === "Dinheiro" &&
+                        profile.needsChange &&
+                        profile.changeFor && (
+                          <p className="text-xs text-muted-foreground">
+                            Troco para: R$ {profile.changeFor}
+                          </p>
+                        )}
+                    </div>
+                  </div>
+
+                  {/* Totals Breakdown */}
+                  <div className="rounded-2xl border bg-card p-5">
+                    <div className="flex justify-between text-sm text-muted-foreground">
+                      <span>Subtotal dos produtos</span>
+                      <span>{brl(subtotal)}</span>
+                    </div>
+                    <div className="mt-1 flex justify-between text-sm text-muted-foreground">
+                      <span>Taxa de entrega</span>
+                      <span className="font-semibold text-primary">
+                        {profile.mode === "entrega" ? "Grátis" : "Grátis"}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex justify-between border-t pt-3 text-xl font-extrabold text-foreground">
+                      <span>Total do Pedido</span>
+                      <span className="text-primary">{brl(orderTotal)}</span>
+                    </div>
+                  </div>
+
+                  {/* Actions: Finalizar no Site & Finalizar no WhatsApp */}
+                  <div className="space-y-3">
+                    <Button
+                      disabled={submitting}
+                      onClick={() => handleFinalize(false)}
+                      className="h-13 w-full rounded-full bg-electric text-base font-extrabold text-primary-foreground shadow-glow disabled:opacity-50"
+                    >
+                      {submitting ? "Processando..." : "Confirmar e Finalizar Pedido no Site"}
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      disabled={submitting}
+                      onClick={() => handleFinalize(true)}
+                      className="h-12 w-full rounded-full border-green-600/40 text-green-500 hover:bg-green-600/10 hover:text-green-400 font-bold"
+                    >
+                      Finalizar e Enviar para o WhatsApp
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       </main>
     </div>
