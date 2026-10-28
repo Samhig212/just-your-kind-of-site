@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { UserCircle, Menu as MenuIcon, ChevronDown, Search } from "lucide-react";
+import { UserCircle, Menu as MenuIcon, Search, Bike, Store, ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DropdownMenu,
@@ -27,7 +27,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ProductPhoto } from "@/components/product-photo";
-import { recommendations } from "@/lib/store-rules";
+import { recommendations, validDelivery, type DeliveryInfo } from "@/lib/store-rules";
 import { submitStoreOrder } from "@/lib/store.functions";
 import { listProducts } from "@/lib/pdv.functions";
 
@@ -141,32 +141,54 @@ function Index() {
     });
   };
 
-  const checkout = async () => {
-    if (pending || !items.length) return;
+  const [step, setStep] = useState<"cart" | "dados" | "revisao">("cart");
+  const [delivery, setDelivery] = useState<DeliveryInfo>({
+    mode: "entrega",
+    name: "",
+    phone: "",
+    address: "",
+  });
+
+  const checkout = async (viaWhatsApp: boolean) => {
+    if (pending || !items.length || !validDelivery(delivery)) return;
     const key = requestKey ?? crypto.randomUUID();
     setRequestKey(key);
     setPending(true);
-    const popup = window.open("about:blank", "_blank");
+    const popup = viaWhatsApp ? window.open("about:blank", "_blank") : null;
     try {
       const order = await submitOrder({
         data: {
           requestKey: key,
           items: items.map((i) => ({ productId: i.id, quantity: i.qty })),
           paymentMethod: payment,
+          delivery,
         },
       });
-      const msg =
-        `Olá! Pedido ${order.id.slice(0, 8).toUpperCase()}:\n` +
-        items
-          .map((i) => `${i.qty}x ${i.name} (${i.description}) - ${brl(i.price * i.qty)}`)
-          .join("\n") +
-        `\n\nTotal: ${brl(order.total)}\nPagamento: ${payment}`;
-      const url = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
-      if (popup) {
-        popup.opener = null;
-        popup.location.href = url;
-      } else window.location.href = url;
-      toast.success("Pedido registrado. Aguardando confirmação da loja.");
+      if (viaWhatsApp) {
+        const msg =
+          `Olá! Pedido ${order.id.slice(0, 8).toUpperCase()}:\n` +
+          items
+            .map((i) => `${i.qty}x ${i.name} (${i.description}) - ${brl(i.price * i.qty)}`)
+            .join("\n") +
+          `\n\nTotal: ${brl(order.total)}\nPagamento: ${payment}\n` +
+          (delivery.mode === "entrega"
+            ? `Entrega: ${delivery.address}\n`
+            : "Retirada na loja\n") +
+          `Cliente: ${delivery.name} · ${delivery.phone}`;
+        const url = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
+        if (popup) {
+          popup.opener = null;
+          popup.location.href = url;
+        } else window.location.href = url;
+      }
+      toast.success(
+        viaWhatsApp
+          ? "Pedido registrado. Aguardando confirmação da loja."
+          : "Pedido feito! A loja vai confirmar em instantes.",
+      );
+      setCart({});
+      setStep("cart");
+      setOpen(false);
     } catch (e) {
       popup?.close();
       toast.error(e instanceof Error ? e.message : "Não foi possível registrar o pedido.");
