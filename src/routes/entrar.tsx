@@ -73,12 +73,12 @@ const shippingRatesQueryOptions = queryOptions({
 export const Route = createFileRoute("/entrar")({
   head: () => ({
     meta: [
-      { title: "Finalizar Pedido — Willian Adega Elétrica" },
+      { title: "Finalizar Pedido — Adega.eletrica" },
       {
         name: "description",
         content: "Identifique-se e finalize seu pedido com entrega rápida ou retirada na loja.",
       },
-      { property: "og:title", content: "Finalizar Pedido — Willian Adega Elétrica" },
+      { property: "og:title", content: "Finalizar Pedido — Adega.eletrica" },
       {
         property: "og:description",
         content: "Cervejas, destilados e gelo entregues na sua porta com total comodidade.",
@@ -467,29 +467,49 @@ function EntrarPage() {
       });
 
       if (viaWhatsApp) {
+        const orderCode = order.id.slice(0, 8).toUpperCase();
+        const now = new Date().toLocaleString("pt-BR", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        const itemsText = cartItems
+          .map(
+            (i) =>
+              `• ${i.qty}x ${i.name}${i.description ? ` (${i.description})` : ""} - ${brl(
+                i.price * i.qty,
+              )}`,
+          )
+          .join("\n");
+        const freightText =
+          profile.mode === "entrega" && selectedRate
+            ? `\n• 🛵 Taxa de Entrega (${selectedRate.name}): ${brl(selectedRate.price)}`
+            : "";
+
+        const changeInfo =
+          profile.paymentMethod === "Dinheiro" && profile.needsChange && profile.changeFor
+            ? ` (Troco para ${brl(Number(profile.changeFor))})`
+            : "";
+
         const lines = [
-          `⚡ *PEDIDO WILLIAN ADEGA ELÉTRICA*`,
-          `Código: *#${order.id.slice(0, 8).toUpperCase()}*`,
-          ``,
-          `🛒 *ITENS:*`,
-          ...cartItems.map(
-            (i) => `• ${i.qty}x ${i.name} (${i.description}) - ${brl(i.price * i.qty)}`,
-          ),
-          ...(profile.mode === "entrega" && selectedRate
-            ? [`• Frete (${selectedRate.name}): ${brl(selectedRate.price)}`]
-            : []),
-          ``,
-          `💰 *Total:* ${brl(order.total)}`,
-          `💳 *Pagamento:* ${profile.paymentMethod}${
-            profile.paymentMethod === "Dinheiro" && profile.needsChange && profile.changeFor
-              ? ` (Troco para R$ ${profile.changeFor})`
-              : ""
-          }`,
-          ``,
+          `⚡ *ADEGA.ELETRICA* ⚡`,
+          `📋 *Comanda / Pedido:* #${orderCode}`,
+          `🕒 *Data/Hora:* ${now}`,
+          `────────────────────────`,
+          `🛒 *ITENS DO PEDIDO:*`,
+          itemsText + freightText,
+          `────────────────────────`,
+          `💰 *Total a Pagar:* ${brl(order.total)}`,
+          `💳 *Forma de Pagamento:* ${profile.paymentMethod}${changeInfo}`,
+          `────────────────────────`,
           profile.mode === "entrega"
-            ? `🛵 *Entrega (${selectedRate?.name ?? "Região"}):* ${delivery.address}`
-            : `🏪 *Retirada:* Na loja física da adega`,
+            ? `🛵 *Modo:* Entrega em Domicílio\n📍 *Endereço:* ${delivery.address ?? "Não informado"}\n🏘️ *Região:* ${selectedRate?.name ?? profile.neighborhood ?? "Padrão"}`
+            : `🏪 *Modo:* Retirada no Balcão da Loja`,
           `👤 *Cliente:* ${delivery.name} · ${profile.phone}`,
+          `────────────────────────`,
+          `_Pedido registrado com sucesso no sistema. Bebidas geladas a caminho!_`,
         ];
 
         const msg = lines.join("\n");
@@ -628,7 +648,7 @@ function EntrarPage() {
             >
               <Logo />
               <span className="hidden font-display text-base font-extrabold tracking-tight sm:inline">
-                WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
+                ADEGA<span className="text-electric">.ELETRICA</span>
               </span>
             </Link>
             <nav className="hidden gap-8 text-sm text-muted-foreground md:flex">

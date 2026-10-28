@@ -82,13 +82,13 @@ const shippingRatesQueryOptions = queryOptions({
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Willian Adega Elétrica — Bebida gelada na sua porta" },
+      { title: "Adega.eletrica — Bebida gelada na sua porta" },
       {
         name: "description",
         content:
-          "Cervejas, destilados, energéticos e gelo entregues rapidinho. Peça pelo site da Willian Adega Elétrica.",
+          "Cervejas, destilados, energéticos e gelo entregues rapidinho. Peça pelo site da Adega.eletrica.",
       },
-      { property: "og:title", content: "Willian Adega Elétrica — Bebida gelada na sua porta" },
+      { property: "og:title", content: "Adega.eletrica — Bebida gelada na sua porta" },
       {
         property: "og:description",
         content: "Cervejas, destilados, energéticos e gelo entregues rapidinho.",
@@ -413,19 +413,46 @@ function Index() {
         },
       });
       if (viaWhatsApp) {
-        const msg =
-          `Olá! Pedido ${order.id.slice(0, 8).toUpperCase()}:\n` +
-          items
-            .map((i) => `${i.qty}x ${i.name} (${i.description}) - ${brl(i.price * i.qty)}`)
-            .join("\n") +
-          (activeDelivery.mode === "entrega" && selectedRate
-            ? `\nFrete (${selectedRate.name}): ${brl(selectedRate.price)}`
-            : "") +
-          `\n\nTotal: ${brl(order.total)}\nPagamento: ${payment}\n` +
-          (activeDelivery.mode === "entrega"
-            ? `Entrega (${selectedRate?.name ?? "Região"}): ${activeDelivery.address}\n`
-            : "Retirada na loja\n") +
-          `Cliente: ${activeDelivery.name} · ${activeDelivery.phone}`;
+        const orderCode = order.id.slice(0, 8).toUpperCase();
+        const now = new Date().toLocaleString("pt-BR", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        const itemsText = items
+          .map(
+            (i) =>
+              `• ${i.qty}x ${i.name}${i.description ? ` (${i.description})` : ""} - ${brl(
+                i.price * i.qty,
+              )}`,
+          )
+          .join("\n");
+        const freightText =
+          activeDelivery.mode === "entrega" && selectedRate
+            ? `\n• 🛵 Taxa de Entrega (${selectedRate.name}): ${brl(selectedRate.price)}`
+            : "";
+
+        const msg = [
+          `⚡ *ADEGA.ELETRICA* ⚡`,
+          `📋 *Comanda / Pedido:* #${orderCode}`,
+          `🕒 *Data/Hora:* ${now}`,
+          `────────────────────────`,
+          `🛒 *ITENS DO PEDIDO:*`,
+          itemsText + freightText,
+          `────────────────────────`,
+          `💰 *Total a Pagar:* ${brl(order.total)}`,
+          `💳 *Forma de Pagamento:* ${payment}`,
+          `────────────────────────`,
+          activeDelivery.mode === "entrega"
+            ? `🛵 *Modo:* Entrega em Domicílio\n📍 *Endereço:* ${activeDelivery.address ?? "Não informado"}\n🏘️ *Região:* ${selectedRate?.name ?? "Padrão"}`
+            : `🏪 *Modo:* Retirada no Balcão da Loja`,
+          `👤 *Cliente:* ${activeDelivery.name} · ${activeDelivery.phone}`,
+          `────────────────────────`,
+          `_Pedido registrado com sucesso no sistema. Bebidas geladas a caminho!_`,
+        ].join("\n");
+
         const url = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`;
         if (popup) {
           popup.opener = null;
@@ -466,7 +493,7 @@ function Index() {
         W
       </span>
       <span className="hidden font-display text-sm font-extrabold tracking-tight sm:inline sm:text-base">
-        WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
+        ADEGA<span className="text-electric">.ELETRICA</span>
       </span>
     </Link>
   );
@@ -976,7 +1003,7 @@ function Index() {
               </span>
               <div>
                 <span className="block font-display text-base font-extrabold tracking-tight text-foreground">
-                  WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
+                  ADEGA<span className="text-electric">.ELETRICA</span>
                 </span>
                 <span className="block text-xs text-muted-foreground">
                   Bebida gelada na sua porta
@@ -1002,7 +1029,7 @@ function Index() {
               Sobre Nós
             </h3>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              A <strong className="text-foreground">Willian Adega Elétrica</strong> nasceu para
+              A <strong className="text-foreground">Adega.eletrica</strong> nasceu para
               levar as melhores bebidas sempre trincando de geladas direto até você, com rapidez,
               preço justo e variedade completa para o seu momento.
             </p>
@@ -1022,7 +1049,7 @@ function Index() {
             </p>
             <div className="flex flex-col gap-2.5 pt-1">
               <a
-                href={`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent("Olá! Vim pelo site da Willian Adega Elétrica.")}`}
+                href={`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent("Olá! Vim pelo site da Adega.eletrica.")}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-3 rounded-xl border border-border/80 bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition hover:border-[#25D366] hover:text-[#25D366]"
@@ -1063,7 +1090,7 @@ function Index() {
         </div>
 
         <div className="border-t border-border/50 py-5 text-center text-xs text-muted-foreground">
-          © {new Date().getFullYear()} Willian Adega Elétrica · Venda proibida para menores de 18
+          © {new Date().getFullYear()} Adega.eletrica · Venda proibida para menores de 18
           anos · Beba com moderação
         </div>
       </footer>
