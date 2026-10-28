@@ -88,6 +88,9 @@
       },
     },
   },
+  "trustedDependencies": [
+    "esbuild",
+  ],
   "overrides": {
     "rolldown": "1.2.1",
   },

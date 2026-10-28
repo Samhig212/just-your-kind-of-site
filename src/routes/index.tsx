@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { UserCircle, Menu as MenuIcon, Search, Bike, Store, ArrowLeft } from "lucide-react";
+import { UserCircle, Menu as MenuIcon, Search, Bike, Store, ArrowLeft, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DropdownMenu,
@@ -506,7 +506,7 @@ function Index() {
               <Button
                 variant="ghost"
                 disabled={!items.length || pending}
-                onClick={checkout}
+                onClick={() => checkout(true)}
                 className="mt-4 w-full rounded-full bg-electric py-3 font-bold text-primary-foreground shadow-glow disabled:opacity-40"
               >
                 {pending ? "Registrando pedido..." : "Finalizar no WhatsApp"}
