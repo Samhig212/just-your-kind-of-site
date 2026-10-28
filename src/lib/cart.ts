@@ -1,6 +1,19 @@
 import type { DeliveryInfo } from "./store-rules";
 
-export const WHATSAPP_PHONE = "5511999999999";
+export const WHATSAPP_PHONE = "5511933751995";
+export const WHATSAPP_DISPLAY = "(11) 93375-1995";
+export const INSTAGRAM_URL = "https://www.instagram.com/hamster.81461520?rpxt=MXF0NXdqcjF4Zjk1dA==";
+
+export type CustomerSession = {
+  isLoggedIn: boolean;
+  email: string;
+  name: string;
+  phone: string;
+  loggedAt?: string;
+};
+
+export const CUSTOMER_SESSION_KEY = "adega_customer_session";
+export const AGE_VERIFIED_KEY = "adega_age_verified";
 
 export type PaymentMethod =
   | "Pix"
@@ -94,6 +107,73 @@ export function saveCustomer(profile: Partial<CustomerProfile>): void {
     const current = getSavedCustomer();
     const updated = { ...current, ...profile };
     localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(updated));
+  } catch {
+    // Ignore
+  }
+}
+
+export function getCustomerSession(): CustomerSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(CUSTOMER_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.isLoggedIn) return parsed as CustomerSession;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCustomerSession(session: Partial<CustomerSession>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const current = getCustomerSession() || {
+      isLoggedIn: true,
+      email: "",
+      name: "",
+      phone: "",
+    };
+    const updated: CustomerSession = {
+      ...current,
+      ...session,
+      isLoggedIn: true,
+      loggedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new Event("customer-auth-updated"));
+  } catch {
+    // Ignore
+  }
+}
+
+export function clearCustomerSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(CUSTOMER_SESSION_KEY);
+    window.dispatchEvent(new Event("customer-auth-updated"));
+  } catch {
+    // Ignore
+  }
+}
+
+export function isAgeVerified(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(AGE_VERIFIED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function setAgeVerified(verified: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (verified) {
+      localStorage.setItem(AGE_VERIFIED_KEY, "true");
+    } else {
+      localStorage.removeItem(AGE_VERIFIED_KEY);
+    }
   } catch {
     // Ignore
   }

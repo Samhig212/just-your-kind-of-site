@@ -37,7 +37,15 @@ import {
   getSavedCustomer,
   toDeliveryInfo,
   WHATSAPP_PHONE,
+  WHATSAPP_DISPLAY,
+  INSTAGRAM_URL,
+  getCustomerSession,
+  saveCustomerSession,
+  clearCustomerSession,
 } from "@/lib/cart";
+import { AgeGateModal } from "@/components/age-gate-modal";
+import { AuthGateModal } from "@/components/auth-gate-modal";
+import { FloatingSocialButtons } from "@/components/floating-social-buttons";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
@@ -108,15 +116,88 @@ function Index() {
 
   const [search, setSearch] = useState("");
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string | null>(null);
+  const [authGateOpen, setAuthGateOpen] = useState(false);
+
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUserEmail(data.user?.email ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) =>
-      setUserEmail(s?.user?.email ?? null),
-    );
+    // 1. Carrega sessão persistente do cliente (não desloga mais ao recarregar)
+    const session = getCustomerSession();
+    if (session?.email) {
+      setUserEmail(session.email);
+      setUserName(session.name);
+    }
+
+    // 2. Sincroniza com Supabase Auth
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data.user;
+      if (u?.email) {
+        setUserEmail(u.email);
+        const meta = (u.user_metadata || {}) as Record<string, unknown>;
+        const name: string =
+          (meta["full_name"] as string | undefined) ||
+          (meta["name"] as string | undefined) ||
+          session?.name ||
+          (u.email.split("@")[0] ?? "");
+        setUserName(name);
+        saveCustomerSession({
+          email: u.email,
+          name,
+          isLoggedIn: true,
+        });
+      }
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      const u = s?.user;
+      if (u?.email) {
+        setUserEmail(u.email);
+        const meta = (u.user_metadata || {}) as Record<string, unknown>;
+        const name: string =
+          (meta["full_name"] as string | undefined) ||
+          (meta["name"] as string | undefined) ||
+          (u.email.split("@")[0] ?? "");
+        setUserName(name);
+        saveCustomerSession({
+          email: u.email,
+          name,
+          isLoggedIn: true,
+        });
+      }
+    });
+
+    const handleAuthEvent = () => {
+      const s = getCustomerSession();
+      if (s?.email) {
+        setUserEmail(s.email);
+        setUserName(s.name);
+      } else {
+        setUserEmail(null);
+        setUserName(null);
+      }
+    };
+    window.addEventListener("customer-auth-updated", handleAuthEvent);
+
     return () => {
       sub.subscription.unsubscribe();
+      window.removeEventListener("customer-auth-updated", handleAuthEvent);
     };
   }, []);
+
+  const handleOpenCart = () => {
+    if (!userEmail) {
+      setAuthGateOpen(true);
+      return;
+    }
+    setOpen(true);
+  };
+
+  const handleSignOut = async () => {
+    clearCustomerSession();
+    setUserEmail(null);
+    setUserName(null);
+    await supabase.auth.signOut();
+    toast.success("Você saiu da conta.");
+  };
 
   useEffect(() => {
     const onCartSync = () => setCart(getSavedCart());
@@ -245,22 +326,50 @@ function Index() {
 
   const actions = (
     <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+      {/* Central de Atendimento no topo (desktop) */}
+      <a
+        href={`https://wa.me/${WHATSAPP_PHONE}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition"
+      >
+        <span className="text-[10px] uppercase font-bold text-muted-foreground/80 block">Atendimento:</span>
+        <span className="font-bold text-primary">{WHATSAPP_DISPLAY}</span>
+      </a>
+
       {userEmail ? (
+        <div className="flex items-center gap-2">
+          <div className="hidden text-right leading-tight sm:block">
+            <span className="block text-[10px] text-muted-foreground font-semibold">Olá,</span>
+            <span className="block max-w-[8rem] truncate text-xs font-extrabold text-foreground">
+              {userName || userEmail.split("@")[0]}
+            </span>
+          </div>
+          <button
+            onClick={handleSignOut}
+            className="hidden md:inline text-xs font-semibold text-destructive underline ml-1"
+            title="Sair da conta"
+          >
+            Sair
+          </button>
+          <UserCircle className="h-6 w-6 text-primary" />
+        </div>
+      ) : (
         <button
-          onClick={() => supabase.auth.signOut()}
-          className="flex items-center gap-2 text-sm hover:text-primary"
-          title="Sair"
+          type="button"
+          onClick={() => setAuthGateOpen(true)}
+          className="flex items-center gap-2 text-xs sm:text-sm font-semibold hover:text-primary transition"
         >
-          <span className="hidden max-w-[10rem] truncate md:inline">Olá, {userEmail.split("@")[0]}</span>
+          <div className="hidden text-right leading-tight md:block">
+            <span className="block text-[10px] text-muted-foreground">Olá, bem-vindo(a)</span>
+            <span className="block font-bold">Entrar / Cadastrar</span>
+          </div>
           <UserCircle className="h-6 w-6 text-primary" />
         </button>
-      ) : (
-        <Link to="/entrar" className="flex items-center gap-2 text-sm hover:text-primary">
-          <span className="hidden md:inline">Entre ou Cadastre-se</span>
-          <UserCircle className="h-6 w-6 text-primary" />
-        </Link>
       )}
-      <button aria-label="Abrir carrinho" onClick={() => setOpen(true)} className="relative">
+
+      {/* Botão de Carrinho com proteção: só abre se logado */}
+      <button aria-label="Abrir carrinho" onClick={handleOpenCart} className="relative p-1">
         <ShoppingCart className="h-6 w-6" />
         {count > 0 && (
           <span className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-electric text-xs font-bold text-primary-foreground">
@@ -268,6 +377,7 @@ function Index() {
           </span>
         )}
       </button>
+
       <DropdownMenu>
         <DropdownMenuTrigger aria-label="Menu">
           <MenuIcon className="h-6 w-6" />
@@ -276,10 +386,15 @@ function Index() {
           <DropdownMenuItem asChild>
             <a href="#cardapio">Cardápio</a>
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setOpen(true)}>Meu carrinho</DropdownMenuItem>
+          <DropdownMenuItem onClick={handleOpenCart}>Meu carrinho</DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link to="/entrar">{userEmail ? "Minha conta" : "Entrar ou cadastrar"}</Link>
           </DropdownMenuItem>
+          {userEmail && (
+            <DropdownMenuItem onClick={handleSignOut} className="text-destructive font-semibold">
+              Sair da conta
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -287,6 +402,20 @@ function Index() {
 
   return (
     <div className="min-h-screen">
+      {/* Top Banner Promocional & Central de Atendimento */}
+      <div className="bg-[#1A1A2E] text-white text-center py-2 px-4 text-xs font-extrabold tracking-wide flex items-center justify-center gap-3 border-b border-white/10">
+        <span>⚡ PAGANDO COM PIX VOCÊ GANHA 5% DE DESCONTO</span>
+        <span className="hidden sm:inline text-white/40">|</span>
+        <a
+          href={`https://wa.me/${WHATSAPP_PHONE}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hidden sm:inline-flex items-center gap-1 text-[#25D366] hover:underline"
+        >
+          Central de Atendimento: {WHATSAPP_DISPLAY}
+        </a>
+      </div>
+
       {/* Barra Fixa Superior com Logo, Categorias, Busca e Ações */}
       <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md shadow-sm">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5 sm:px-5 sm:py-3 md:gap-5">
@@ -562,6 +691,22 @@ function Index() {
           </aside>
         </div>
       )}
+
+      {/* Modal de Permissão 18+ */}
+      <AgeGateModal />
+
+      {/* Modal de Autenticação antes de abrir o carrinho */}
+      <AuthGateModal
+        open={authGateOpen}
+        onClose={() => setAuthGateOpen(false)}
+        onSuccess={() => {
+          setAuthGateOpen(false);
+          setOpen(true);
+        }}
+      />
+
+      {/* Botões Flutuantes Instagram e WhatsApp */}
+      <FloatingSocialButtons />
     </div>
   );
 }

@@ -27,6 +27,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { ProductPhoto } from "@/components/product-photo";
+import { AgeGateModal } from "@/components/age-gate-modal";
+import { FloatingSocialButtons } from "@/components/floating-social-buttons";
 import { listProducts } from "@/lib/pdv.functions";
 import { submitStoreOrder } from "@/lib/store.functions";
 import { validDelivery } from "@/lib/store-rules";
@@ -41,6 +43,9 @@ import {
   formatCep,
   toDeliveryInfo,
   WHATSAPP_PHONE,
+  getCustomerSession,
+  saveCustomerSession,
+  clearCustomerSession,
   type CustomerProfile,
   type PaymentMethod,
 } from "@/lib/cart";
@@ -157,6 +162,16 @@ function EntrarPage() {
 
   // Check auth session e sincroniza dados salvos
   useEffect(() => {
+    // 1. Carrega sessão salva para não pedir login a todo momento
+    const localSession = getCustomerSession();
+    if (localSession?.email) {
+      setUserEmail(localSession.email);
+      const saved = getSavedCustomer();
+      if (saved.name && saved.phone) {
+        setCurrentStep((curr) => (curr === 0 ? 1 : curr));
+      }
+    }
+
     type AuthUserLike = { email?: string | null; user_metadata?: Record<string, unknown> } | null | undefined;
     const syncUser = (user: AuthUserLike) => {
       const email = user?.email ?? null;
@@ -179,6 +194,12 @@ function EntrarPage() {
         };
         setProfileState(merged);
         saveCustomer(merged);
+        saveCustomerSession({
+          isLoggedIn: true,
+          email: merged.email,
+          name: merged.name,
+          phone: merged.phone,
+        });
         // Quando o cliente já estiver logado e identificado, pula direto para a etapa 2 (Modo de entrega)
         if (merged.name.trim() && merged.phone.replace(/\D/g, "").length >= 8) {
           setCurrentStep((curr) => (curr === 0 ? 1 : curr));
@@ -317,6 +338,12 @@ function EntrarPage() {
     const finalName = loginName || (meta["full_name"] as string) || (meta["name"] as string) || profile.name || (currentMail.split("@")[0] ?? "");
     const finalPhone = loginPhone || (meta["phone"] as string) || profile.phone;
     updateProfile({
+      email: currentMail,
+      name: finalName,
+      phone: finalPhone,
+    });
+    saveCustomerSession({
+      isLoggedIn: true,
       email: currentMail,
       name: finalName,
       phone: finalPhone,
@@ -683,7 +710,12 @@ function EntrarPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => supabase.auth.signOut()}
+                      onClick={() => {
+                        clearCustomerSession();
+                        setUserEmail(null);
+                        supabase.auth.signOut();
+                        toast.success("Você saiu da conta.");
+                      }}
                       className="text-xs font-semibold text-destructive underline"
                     >
                       Sair
@@ -1499,6 +1531,9 @@ function EntrarPage() {
           )}
         </section>
       </main>
+
+      <AgeGateModal />
+      <FloatingSocialButtons />
     </div>
   );
 }
