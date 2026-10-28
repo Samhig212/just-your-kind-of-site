@@ -6,5 +6,9 @@
 - [x] Relatórios diários com origem, itens e totais
 - [x] Sugestões complementares e remover acesso público à administração
 - [x] Testar fluxo integrado e permissões
-- [x] Preencher fotos reais dos 32 produtos — aguardando fotos do proprietário; fontes externas não forneceram arquivos verificáveis
+- [x] Preencher fotos reais dos 32 produtos
 - [ ] Número real do WhatsApp — aguardando informação do proprietário; destino atual é provisório
+- [ ] Barra fixa com categorias e busca de produtos
+- [ ] Cadastro/finalização passo 2: modo de entrega, pagamento, revisão; finalizar no site ou no WhatsApp
+- [ ] Estoque por produto (PDV/painel)
+- [ ] Pedidos diários: editar e excluir (site e PDV)
