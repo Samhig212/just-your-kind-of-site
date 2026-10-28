@@ -394,17 +394,28 @@ function Index() {
         <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {list.map((p) => {
             const q = cart[p.id] ?? 0;
+            const stock = p.stock_quantity ?? 100;
+            const isOutOfStock = stock <= 0;
             return (
               <div
                 key={p.id}
-                className="flex flex-col rounded-2xl border bg-card p-4 transition hover:border-primary"
+                className={`relative flex flex-col rounded-2xl border bg-card p-4 transition ${isOutOfStock ? "opacity-75 border-border" : "hover:border-primary"}`}
               >
-                <ProductPhoto url={p.image_url} name={p.name} className="aspect-square w-full" />
+                {isOutOfStock && (
+                  <span className="absolute top-3 right-3 z-10 rounded-full bg-destructive/90 px-2.5 py-0.5 text-xs font-bold text-destructive-foreground shadow-sm">
+                    Indisponível
+                  </span>
+                )}
+                <ProductPhoto url={p.image_url} name={p.name} className={`aspect-square w-full ${isOutOfStock ? "grayscale-[40%]" : ""}`} />
                 <h3 className="mt-4 font-sans text-base font-bold">{p.name}</h3>
                 <p className="text-sm text-muted-foreground">{p.description}</p>
                 <div className="mt-auto flex items-center justify-between pt-4">
                   <span className="text-lg font-bold">{brl(p.price)}</span>
-                  {q === 0 ? (
+                  {isOutOfStock ? (
+                    <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-muted-foreground">
+                      Indisponível
+                    </span>
+                  ) : q === 0 ? (
                     <Button
                       variant="ghost"
                       onClick={() => change(p.id, 1)}

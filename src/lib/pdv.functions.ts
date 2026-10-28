@@ -32,7 +32,11 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
     .order("sort_order");
   if (error) throw new Error("Não foi possível carregar os produtos.");
   const { productImageUrls } = await import("./store.server");
-  return productImageUrls((data ?? []) as ProductRow[]);
+  const mapped = (data ?? []).map((p) => ({
+    ...p,
+    stock_quantity: p.stock_quantity ?? 100,
+  }));
+  return productImageUrls(mapped as ProductRow[]);
 });
 
 // ---- Admin helpers ----
@@ -181,4 +185,60 @@ export const updatePrices = createServerFn({ method: "POST" })
       if (error) throw new Error("Não foi possível salvar as alterações.");
     }
     return { ok: true, count: data.changes.length };
+  });
+
+export const updateProductStock = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: { id: string; stock: number }) =>
+      z.object({ id: z.string().uuid(), stock: z.number().int().min(0).max(99999) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const supabase = await assertAdmin(context);
+    const { error } = await supabase
+      .from("products")
+      .update({ stock_quantity: data.stock })
+      .eq("id", data.id);
+    if (error) throw new Error("Não foi possível atualizar o estoque.");
+    return { ok: true, id: data.id, stock: data.stock };
+  });
+
+export const resetAllStockTo100 = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const supabase = await assertAdmin(context);
+    const { error } = await supabase
+      .from("products")
+      .update({ stock_quantity: 100 })
+      .neq("id", "00000000-0000-0000-0000-000000000000");
+    if (error) throw new Error("Não foi possível redefinir o estoque.");
+    return { ok: true };
+  });
+
+export const listSalesAgenda = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input?: { date?: string }) => input ?? {})
+  .handler(async ({ data, context }) => {
+    const supabase = await assertAdmin(context);
+    const targetDate =
+      data?.date ||
+      new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+
+    const startIso = new Date(`${targetDate}T00:00:00-03:00`).toISOString();
+    const endIso = new Date(new Date(`${targetDate}T00:00:00-03:00`).getTime() + 86400000).toISOString();
+
+    const { data: sales, error } = await supabase
+      .from("sales")
+      .select(
+        "id, total, payment_method, source, status, created_at, customer_name, customer_phone, delivery_mode, delivery_address, sale_items(product_id, name, quantity, unit_price)"
+      )
+      .gte("created_at", startIso)
+      .lt("created_at", endIso)
+      .order("created_at", { ascending: false });
+
+    if (error) throw new Error("Não foi possível carregar as vendas da agenda.");
+    return {
+      date: targetDate,
+      sales: sales ?? [],
+    };
   });
