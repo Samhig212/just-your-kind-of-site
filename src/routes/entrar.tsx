@@ -73,12 +73,12 @@ const shippingRatesQueryOptions = queryOptions({
 export const Route = createFileRoute("/entrar")({
   head: () => ({
     meta: [
-      { title: "Finalizar Pedido — Adega.eletrica" },
+      { title: "Finalizar Pedido — Willian Adega Elétrica" },
       {
         name: "description",
         content: "Identifique-se e finalize seu pedido com entrega rápida ou retirada na loja.",
       },
-      { property: "og:title", content: "Finalizar Pedido — Adega.eletrica" },
+      { property: "og:title", content: "Finalizar Pedido — Willian Adega Elétrica" },
       {
         property: "og:description",
         content: "Cervejas, destilados e gelo entregues na sua porta com total comodidade.",
@@ -494,7 +494,7 @@ function EntrarPage() {
             : "";
 
         const lines = [
-          `⚡ *ADEGA.ELETRICA* ⚡`,
+          `⚡ *WILLIAN ADEGA ELÉTRICA* ⚡`,
           `📋 *Comanda / Pedido:* #${orderCode}`,
           `🕒 *Data/Hora:* ${now}`,
           `────────────────────────`,
@@ -648,7 +648,7 @@ function EntrarPage() {
             >
               <Logo />
               <span className="hidden font-display text-base font-extrabold tracking-tight sm:inline">
-                ADEGA<span className="text-electric">.ELETRICA</span>
+                WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
               </span>
             </Link>
             <nav className="hidden gap-8 text-sm text-muted-foreground md:flex">

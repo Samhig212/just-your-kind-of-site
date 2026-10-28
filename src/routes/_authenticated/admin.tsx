@@ -25,12 +25,12 @@ const allProductsQ = queryOptions({ queryKey: ["allProducts"], queryFn: () => li
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
-      { title: "Painel do proprietário — Adega.eletrica" },
+      { title: "Painel do proprietário — Willian Adega Elétrica" },
       { name: "description", content: "Gerencie os produtos e preços do cardápio." },
-      { property: "og:title", content: "Painel do proprietário — Adega.eletrica" },
+      { property: "og:title", content: "Painel do proprietário — Willian Adega Elétrica" },
       {
         property: "og:description",
-        content: "Produtos, fotos, preços e relatórios de vendas da Adega.eletrica.",
+        content: "Produtos, fotos, preços e relatórios de vendas da Willian Adega Elétrica.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

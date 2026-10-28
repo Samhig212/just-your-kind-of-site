@@ -114,12 +114,12 @@ const shippingRatesQ = queryOptions({
 export const Route = createFileRoute("/_authenticated/pdv")({
   head: () => ({
     meta: [
-      { title: "Caixa (PDV) — Adega.eletrica" },
-      { name: "description", content: "Registro de vendas do caixa da Adega.eletrica." },
-      { property: "og:title", content: "Caixa (PDV) — Adega.eletrica" },
+      { title: "Caixa (PDV) — Willian Adega Elétrica" },
+      { name: "description", content: "Registro de vendas do caixa da Willian Adega Elétrica." },
+      { property: "og:title", content: "Caixa (PDV) — Willian Adega Elétrica" },
       {
         property: "og:description",
-        content: "Registro de vendas no caixa da Adega.eletrica.",
+        content: "Registro de vendas no caixa da Willian Adega Elétrica.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -309,7 +309,7 @@ function Pdv() {
       : "";
 
     const lines = [
-      `⚡ *ADEGA.ELETRICA* ⚡`,
+      `⚡ *WILLIAN ADEGA ELÉTRICA* ⚡`,
       `📋 *Comanda de Balcão / Caixa*`,
       `🕒 *Data/Hora:* ${now}`,
       `────────────────────────`,
@@ -398,7 +398,7 @@ function Pdv() {
               </span>
               <div className="leading-tight">
                 <span className="font-display text-sm font-extrabold tracking-tight sm:text-base">
-                  PDV <span className="text-electric">ADEGA.ELETRICA</span>
+                  PDV <span className="text-electric">ADEGA ELÉTRICA</span>
                 </span>
                 <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1">
                   <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
