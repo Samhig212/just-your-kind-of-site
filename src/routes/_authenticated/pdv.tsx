@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -19,7 +19,6 @@ import {
   Boxes,
   Calendar,
   Search,
-  TrendingUp,
   RotateCcw,
   ShoppingBag,
   Trash2,
@@ -27,7 +26,18 @@ import {
   Bike,
   Store,
   CheckCircle2,
-  AlertTriangle,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  MoveHorizontal,
+  RefreshCw,
+  MapPin,
+  Save,
+  ExternalLink,
+  Sparkles,
+  Check,
+  Ban,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
@@ -40,13 +50,28 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   createSale,
   listProducts,
   listTodaySales,
   listSalesAgenda,
   updateProductStock,
   resetAllStockTo100,
+  listShippingRates,
+  saveShippingRates,
+  deleteShippingRate,
+  updatePrices,
+  DEFAULT_SHIPPING_RATES,
+  type ShippingRate,
 } from "@/lib/pdv.functions";
+import { setOrderStatus } from "@/lib/store.functions";
 
 type Payment = "Dinheiro" | "Pix" | "Cartão de crédito" | "Cartão de débito";
 
@@ -69,13 +94,20 @@ const catIcons: Record<string, typeof Beer> = {
 const productsQ = queryOptions({
   queryKey: ["products"],
   queryFn: () => listProducts(),
-  staleTime: 30000,
+  staleTime: 15000,
 });
 
 const todaySalesQ = queryOptions({
   queryKey: ["todaySales"],
   queryFn: () => listTodaySales(),
-  refetchInterval: 15000,
+  refetchInterval: 5000,
+  staleTime: 0,
+});
+
+const shippingRatesQ = queryOptions({
+  queryKey: ["shippingRates"],
+  queryFn: () => listShippingRates(),
+  staleTime: 15000,
 });
 
 export const Route = createFileRoute("/_authenticated/pdv")({
@@ -96,11 +128,27 @@ export const Route = createFileRoute("/_authenticated/pdv")({
     Promise.all([
       context.queryClient.ensureQueryData(productsQ),
       context.queryClient.ensureQueryData(todaySalesQ),
+      context.queryClient.ensureQueryData(shippingRatesQ),
     ]),
   component: Pdv,
 });
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+const MONTH_NAMES = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
 
 function Pdv() {
   const navigate = useNavigate();
@@ -108,23 +156,63 @@ function Pdv() {
   const queryClient = useQueryClient();
   const { data: products = [] } = useQuery(productsQ);
   const { data: sales = [] } = useQuery(todaySalesQ);
+  const { data: shippingRates = DEFAULT_SHIPPING_RATES } = useQuery(shippingRatesQ);
 
   const [cat, setCat] = useState<string | "Todos">("Todos");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [selectedFreightId, setSelectedFreightId] = useState<string | null>(null);
   const [payment, setPayment] = useState<Payment>("Dinheiro");
   const [cashReceived, setCashReceived] = useState<string>("");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [requestKey, setRequestKey] = useState<string | null>(null);
 
-  // Modals state in top bar
+  // Modals state in top bar task menu
   const [stockModalOpen, setStockModalOpen] = useState(false);
   const [agendaModalOpen, setAgendaModalOpen] = useState(false);
+  const [freightModalOpen, setFreightModalOpen] = useState(false);
+  const [productsModalOpen, setProductsModalOpen] = useState(false);
+
+  // Category horizontal drag/scroll state
+  const catScrollRef = useRef<HTMLDivElement | null>(null);
+  const isDraggingCat = useRef(false);
+  const dragStartX = useRef(0);
+  const dragScrollLeft = useRef(0);
+  const [catScrollProgress, setCatScrollProgress] = useState(0);
+  const [catCanScroll, setCatCanScroll] = useState(false);
 
   const categories = useMemo(
     () => Array.from(new Set(products.map((p) => p.category))),
     [products],
   );
+
+  const updateCatScrollMetrics = () => {
+    const el = catScrollRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCatCanScroll(maxScroll > 8);
+    setCatScrollProgress(maxScroll > 0 ? Math.round((el.scrollLeft / maxScroll) * 100) : 0);
+  };
+
+  useEffect(() => {
+    updateCatScrollMetrics();
+    window.addEventListener("resize", updateCatScrollMetrics);
+    return () => window.removeEventListener("resize", updateCatScrollMetrics);
+  }, [categories.length]);
+
+  const scrollCategoriesBy = (delta: number) => {
+    const el = catScrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: "smooth" });
+  };
+
+  const handleCatRangeChange = (val: number) => {
+    const el = catScrollRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    el.scrollLeft = (val / 100) * maxScroll;
+    setCatScrollProgress(val);
+  };
 
   // Filter products by category and search
   const qSearch = search.trim().toLowerCase();
@@ -150,9 +238,19 @@ function Pdv() {
     [cart, products],
   );
 
-  const total = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const selectedFreight = useMemo(
+    () => shippingRates.find((r) => r.id === selectedFreightId) ?? null,
+    [shippingRates, selectedFreightId],
+  );
+
+  const itemsTotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const freightFee = selectedFreight ? selectedFreight.price : 0;
+  const total = itemsTotal + freightFee;
   const count = items.reduce((s, i) => s + i.qty, 0);
-  const dayTotal = sales.reduce((s, x) => s + x.total, 0);
+  const dayTotal = sales.reduce((s, x) => s + Number(x.total || 0), 0);
+  const pendingSiteOrdersCount = sales.filter(
+    (s) => s.source === "site" && s.status === "pending",
+  ).length;
 
   // Stock statistics
   const lowStockCount = useMemo(
@@ -182,6 +280,7 @@ function Pdv() {
 
   const resetSaleEnvironment = () => {
     setCart({});
+    setSelectedFreightId(null);
     setRequestKey(null);
     setPayment("Dinheiro");
     setCashReceived("");
@@ -189,22 +288,31 @@ function Pdv() {
     setCheckoutOpen(false);
   };
 
-  const clearCart = resetSaleEnvironment;
-
   const finalize = useMutation({
     mutationFn: () => {
       const key = requestKey ?? crypto.randomUUID();
       setRequestKey(key);
+      const saleItems = items.map((i) => ({ productId: i.id, quantity: i.qty }));
+      const isValidUuid =
+        selectedFreight?.id &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          selectedFreight.id,
+        );
+      if (selectedFreight && isValidUuid) {
+        saleItems.push({ productId: selectedFreight.id, quantity: 1 });
+      }
       return createSaleFn({
         data: {
-          items: items.map((i) => ({ productId: i.id, quantity: i.qty })),
+          items: saleItems,
           paymentMethod: payment,
           requestKey: key,
         },
       });
     },
     onSuccess: (sale) => {
-      toast.success(`Venda registrada com sucesso — ${brl(sale.total)}. Caixa pronto para novo pedido!`);
+      toast.success(
+        `Venda registrada com sucesso — ${brl(sale.total)}. Caixa pronto para novo pedido!`,
+      );
       resetSaleEnvironment();
       queryClient.invalidateQueries({ queryKey: ["todaySales"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -229,138 +337,325 @@ function Pdv() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       {/* ============================================================ */}
-      {/* BARRA FIXA SUPERIOR (HEADER PADRÃO DO PDV)                   */}
+      {/* BARRA FIXA SUPERIOR MODERNA COM MENU ESTILO FILTRO           */}
       {/* ============================================================ */}
-      <header className="sticky top-0 z-30 border-b bg-card shadow-sm">
+      <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-xl shadow-sm">
         <div className="mx-auto flex max-w-[1700px] items-center justify-between px-4 py-2.5 sm:px-6">
           {/* Logo & Marca do Caixa */}
-          <Link
-            to="/"
-            title="Ir para o menu do site"
-            className="flex items-center gap-2.5 transition hover:opacity-85"
-          >
-            <span className="grid h-10 w-10 place-items-center rounded-xl border-2 border-primary bg-bolt font-display text-base text-foreground shadow-sm">
-              W
-            </span>
-            <div className="leading-tight">
-              <span className="font-display text-sm font-extrabold tracking-tight sm:text-base">
-                CAIXA <span className="text-electric">ADEGA ELÉTRICA</span>
-              </span>
-              <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
-                Terminal PDV
-              </p>
-            </div>
-          </Link>
-
-          {/* Botões de Ação na Barra Fixa */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Campo 1: ESTOQUE */}
-            <button
-              onClick={() => setStockModalOpen(true)}
-              className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2 text-xs sm:text-sm font-bold transition hover:border-primary shadow-sm hover:shadow-glow"
+          <div className="flex items-center gap-3">
+            <Link
+              to="/"
+              title="Ir para o cardápio do site"
+              className="group flex items-center gap-2.5 transition hover:opacity-90"
             >
-              <Boxes className="h-4 w-4 text-primary" />
-              <span>Estoque</span>
-              {lowStockCount > 0 ? (
-                <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-500">
-                  {lowStockCount} alertas
+              <span className="grid h-10 w-10 place-items-center rounded-xl border-2 border-primary bg-bolt font-display text-base text-foreground shadow-glow transition group-hover:scale-105">
+                W
+              </span>
+              <div className="leading-tight">
+                <span className="font-display text-sm font-extrabold tracking-tight sm:text-base">
+                  PDV <span className="text-electric">ADEGA ELÉTRICA</span>
                 </span>
-              ) : (
-                <span className="rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-extrabold text-primary">
-                  100%
+                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Caixa Online
+                </p>
+              </div>
+            </Link>
+          </div>
+
+          {/* Ações Rápidas + Menu Estilo Filtro de Tarefas */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Resumo Rápido de Vendas do Dia (1-click para abrir Agenda & Vendas) */}
+            <button
+              type="button"
+              onClick={() => setAgendaModalOpen(true)}
+              className="flex items-center gap-2.5 rounded-xl border border-border/80 bg-card/85 px-3 py-1.5 text-xs transition hover:border-primary shadow-sm hover:shadow-glow"
+              title="Abrir Vendas do Dia e Agenda do Ano"
+            >
+              <div className="grid h-7 w-7 place-items-center rounded-lg bg-primary/15 text-primary">
+                <Calendar className="h-4 w-4" />
+              </div>
+              <div className="text-left leading-tight">
+                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                  Vendas do Dia
+                </span>
+                <span className="text-xs sm:text-sm font-black text-primary">{brl(dayTotal)}</span>
+              </div>
+              <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-extrabold text-foreground">
+                {sales.length}
+              </span>
+              {pendingSiteOrdersCount > 0 && (
+                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-black animate-pulse">
+                  {pendingSiteOrdersCount} novo(s)
                 </span>
               )}
             </button>
 
-            {/* Campo 2: VENDAS DO DIA & AGENDA */}
-            <button
-              onClick={() => setAgendaModalOpen(true)}
-              className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2 text-xs sm:text-sm font-bold transition hover:border-primary shadow-sm hover:shadow-glow"
-            >
-              <Calendar className="h-4 w-4 text-electric" />
-              <div className="text-left hidden sm:block leading-tight">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                  Vendas do Dia
-                </span>
-                <span className="text-xs font-extrabold text-primary">{brl(dayTotal)}</span>
-              </div>
-              <span className="sm:hidden font-bold text-primary">{brl(dayTotal)}</span>
-              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-bold">
-                {sales.length}
-              </span>
-            </button>
+            {/* MENU ESTILO FILTRO COM TODAS AS TAREFAS DA BARRA FIXA */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="flex items-center gap-2 rounded-xl border-2 border-primary/80 bg-electric px-3.5 py-2 text-xs sm:text-sm font-extrabold text-primary-foreground shadow-glow transition hover:opacity-95"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  <span>Menu & Tarefas</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(e) => e.preventDefault()}
+                className="w-64 rounded-2xl border-border/80 bg-card/95 p-2 shadow-xl backdrop-blur-xl"
+              >
+                <DropdownMenuLabel className="px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                  Tarefas e Filtros do PDV
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
 
-            <div className="h-6 w-px bg-border hidden sm:block" />
+                <DropdownMenuItem
+                  onSelect={() => setProductsModalOpen(true)}
+                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Package className="h-4 w-4 text-primary" />
+                    Produtos e Preços
+                  </span>
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                    {products.length} itens
+                  </span>
+                </DropdownMenuItem>
 
-            {/* Atalho Produtos Admin */}
-            <Link
-              to="/admin"
-              className="hidden md:flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs sm:text-sm font-semibold transition hover:border-primary"
-            >
-              <Package className="h-4 w-4" />
-              <span>Cadastros</span>
-            </Link>
+                <DropdownMenuItem
+                  onSelect={() => setFreightModalOpen(true)}
+                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Bike className="h-4 w-4 text-primary" />
+                    Frete por Região
+                  </span>
+                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary">
+                    {shippingRates.length} regiões
+                  </span>
+                </DropdownMenuItem>
 
-            {/* Sair */}
-            <button
-              onClick={signOut}
-              title="Sair do Caixa"
-              className="flex items-center gap-1.5 rounded-xl border bg-card px-2.5 py-2 text-xs sm:text-sm font-semibold transition hover:border-destructive text-muted-foreground hover:text-destructive"
-            >
-              <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">Sair</span>
-            </button>
+                <DropdownMenuItem
+                  onSelect={() => setStockModalOpen(true)}
+                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Boxes className="h-4 w-4 text-primary" />
+                    Controle de Estoque
+                  </span>
+                  {lowStockCount > 0 ? (
+                    <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-500">
+                      {lowStockCount} alertas
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-500">
+                      100% OK
+                    </span>
+                  )}
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onSelect={() => setAgendaModalOpen(true)}
+                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Calendar className="h-4 w-4 text-primary" />
+                    Vendas & Agenda do Ano
+                  </span>
+                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary">
+                    {brl(dayTotal)}
+                  </span>
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem
+                  onSelect={() => navigate({ to: "/admin" })}
+                  className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <ExternalLink className="h-4 w-4 text-muted-foreground" />
+                    Painel Completo de Cadastros
+                  </span>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onSelect={() => navigate({ to: "/" })}
+                  className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Store className="h-4 w-4 text-muted-foreground" />
+                    Ver Site Principal
+                  </span>
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem
+                  onSelect={signOut}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-destructive focus:text-destructive cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sair do Caixa
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>
 
       {/* ============================================================ */}
-      {/* CORPO DO PDV: CATÁLOGO PADRÃO (ESQUERDA) + COMANDA (DIREITA) */}
+      {/* CORPO DO PDV: CATÁLOGO MODERNO (ESQUERDA) + COMANDA (DIREITA)*/}
       {/* ============================================================ */}
       <div className="mx-auto flex-1 w-full max-w-[1700px] px-4 py-4 sm:px-6">
-        <div className="grid gap-5 lg:grid-cols-[1fr_390px] xl:grid-cols-[1fr_430px]">
-          {/* Coluna Esquerda: Filtros e Grid de Produtos Padronizado */}
+        <div className="grid gap-5 lg:grid-cols-[1fr_400px] xl:grid-cols-[1fr_440px]">
+          {/* Coluna Esquerda: Barra de Tarefas Rápidas, Busca, Categorias Arrastáveis e Grid */}
           <div className="flex flex-col min-w-0">
-            {/* Barra de Busca + Categorias */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar produto por nome ou categoria..."
-                  className="h-10 w-full rounded-xl border bg-card pl-9 pr-3 text-sm focus:border-primary outline-none shadow-sm"
-                />
-                {search && (
+            {/* Barra de Busca + Atalhos Rápidos de Filtro */}
+            <div className="rounded-2xl border border-border/70 bg-card/80 p-3.5 shadow-sm backdrop-blur-sm space-y-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Buscar bebida, marca ou categoria para lançar no caixa..."
+                    className="h-10 w-full rounded-xl border border-border/80 bg-background/90 pl-10 pr-8 text-sm focus:border-primary outline-none transition"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch("")}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Pílulas rápidas das tarefas para acesso direto */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   <button
-                    onClick={() => setSearch("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    type="button"
+                    onClick={() => setProductsModalOpen(true)}
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-background/80 px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/60 hover:text-primary"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <Package className="h-3.5 w-3.5 text-primary" /> Produtos
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => setFreightModalOpen(true)}
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-background/80 px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/60 hover:text-primary"
+                  >
+                    <Bike className="h-3.5 w-3.5 text-primary" /> Frete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStockModalOpen(true)}
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-background/80 px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/60 hover:text-primary"
+                  >
+                    <Boxes className="h-3.5 w-3.5 text-primary" /> Estoque
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAgendaModalOpen(true)}
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-background/80 px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/60 hover:text-primary"
+                  >
+                    <Calendar className="h-3.5 w-3.5 text-primary" /> Agenda
+                  </button>
+                </div>
               </div>
 
-              {/* Categorias em Chips compactos */}
-              <div className="flex gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar">
-                {chips.map(({ name, icon: Icon }) => (
+              {/* CATEGORIAS COM ELEMENTO ARRASTÁVEL E BOTÕES LATERAIS */}
+              <div className="space-y-2">
+                <div className="relative flex items-center gap-1.5">
                   <button
-                    key={name}
-                    onClick={() => setCat(name)}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                      cat === name
-                        ? "border-primary bg-electric text-primary-foreground shadow-sm"
-                        : "bg-card text-muted-foreground hover:border-primary hover:text-foreground"
-                    }`}
+                    type="button"
+                    onClick={() => scrollCategoriesBy(-240)}
+                    aria-label="Rolar categorias para a esquerda"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border/70 bg-background text-muted-foreground transition hover:border-primary hover:text-primary"
                   >
-                    <Icon className="h-3.5 w-3.5" /> {name}
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
-                ))}
+
+                  <div
+                    ref={catScrollRef}
+                    onScroll={updateCatScrollMetrics}
+                    onMouseDown={(e) => {
+                      const el = catScrollRef.current;
+                      if (!el) return;
+                      isDraggingCat.current = true;
+                      dragStartX.current = e.pageX - el.offsetLeft;
+                      dragScrollLeft.current = el.scrollLeft;
+                    }}
+                    onMouseLeave={() => {
+                      isDraggingCat.current = false;
+                    }}
+                    onMouseUp={() => {
+                      isDraggingCat.current = false;
+                    }}
+                    onMouseMove={(e) => {
+                      if (!isDraggingCat.current || !catScrollRef.current) return;
+                      e.preventDefault();
+                      const x = e.pageX - catScrollRef.current.offsetLeft;
+                      const walk = (x - dragStartX.current) * 1.5;
+                      catScrollRef.current.scrollLeft = dragScrollLeft.current - walk;
+                    }}
+                    className="flex flex-1 gap-1.5 overflow-x-auto py-0.5 cursor-grab active:cursor-grabbing select-none no-scrollbar"
+                  >
+                    {chips.map(({ name, icon: Icon }) => (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => setCat(name)}
+                        className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                          cat === name
+                            ? "border-primary bg-electric text-primary-foreground shadow-sm"
+                            : "border-border/70 bg-background/80 text-muted-foreground hover:border-primary hover:text-foreground"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" /> {name}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => scrollCategoriesBy(240)}
+                    aria-label="Rolar categorias para a direita"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border/70 bg-background text-muted-foreground transition hover:border-primary hover:text-primary"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Barra deslizante para arrastar categorias */}
+                {catCanScroll && (
+                  <div className="flex items-center gap-2.5 px-1">
+                    <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground shrink-0">
+                      <MoveHorizontal className="h-3 w-3 text-primary" />
+                      Arraste as categorias:
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={catScrollProgress}
+                      onChange={(e) => handleCatRangeChange(Number(e.target.value))}
+                      aria-label="Arrastar lista de categorias do PDV"
+                      className="h-1.5 w-full max-w-xs cursor-ew-resize appearance-none rounded-full bg-secondary accent-primary"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Grid de Produtos Compacto e Padronizado no PDV */}
+            {/* Grid de Produtos Moderno no PDV */}
             <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3">
               {filteredProducts.map((p) => {
                 const q = cart[p.id] ?? 0;
@@ -373,47 +668,66 @@ function Pdv() {
                     onClick={() => {
                       if (!isOutOfStock) change(p.id, 1);
                     }}
-                    className={`relative flex flex-col rounded-xl border p-2.5 transition select-none ${
+                    className={`group relative flex flex-col rounded-2xl border p-2.5 transition-all duration-200 select-none ${
                       isOutOfStock
-                        ? "bg-card/40 border-border/50 opacity-60 cursor-not-allowed"
-                        : "bg-card hover:border-primary cursor-pointer hover:shadow-md"
-                    } ${q > 0 ? "border-primary ring-1 ring-primary/40 bg-primary/5" : ""}`}
+                        ? "bg-card/40 border-border/50 opacity-55 cursor-not-allowed"
+                        : "bg-card/90 border-border/70 hover:border-primary/80 cursor-pointer hover:-translate-y-0.5 hover:shadow-lg"
+                    } ${
+                      q > 0
+                        ? "border-primary ring-2 ring-primary/30 bg-primary/5 shadow-glow"
+                        : ""
+                    }`}
                   >
                     {/* Badge de Estoque no PDV */}
-                    <div className="absolute top-2 left-2 z-10 flex gap-1">
+                    <div className="absolute top-2.5 left-2.5 z-10 flex gap-1">
                       <span
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold shadow-sm ${
+                        className={`rounded-lg px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-md shadow-sm ${
                           isOutOfStock
                             ? "bg-destructive text-destructive-foreground"
                             : stock <= 10
-                              ? "bg-amber-500 text-white"
-                              : "bg-background/90 text-foreground border border-border"
+                              ? "bg-amber-500 text-black"
+                              : "bg-background/85 text-foreground border border-border/80"
                         }`}
                       >
                         {isOutOfStock ? "Esgotado" : `${stock} un`}
                       </span>
                     </div>
 
+                    {q > 0 && (
+                      <div className="absolute top-2.5 right-2.5 z-10">
+                        <span className="grid h-6 min-w-6 place-items-center rounded-full bg-electric px-1.5 text-[11px] font-black text-primary-foreground shadow-sm">
+                          {q}x
+                        </span>
+                      </div>
+                    )}
+
                     {/* Foto Compacta do Produto */}
-                    <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-background">
+                    <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-background">
                       <ProductPhoto
                         url={p.image_url ?? null}
                         name={p.name}
-                        className={`w-full h-full object-cover ${isOutOfStock ? "grayscale" : ""}`}
+                        className={`w-full h-full object-cover transition duration-300 group-hover:scale-105 ${
+                          isOutOfStock ? "grayscale" : ""
+                        }`}
                       />
                     </div>
 
                     {/* Dados do Produto */}
-                    <div className="mt-2 flex-1 flex flex-col justify-between">
+                    <div className="mt-2.5 flex-1 flex flex-col justify-between">
                       <div>
-                        <h4 className="font-bold text-xs sm:text-sm line-clamp-1 text-foreground" title={p.name}>
+                        <h4
+                          className="font-bold text-xs sm:text-sm line-clamp-1 text-foreground"
+                          title={p.name}
+                        >
                           {p.name}
                         </h4>
-                        <p className="text-[11px] text-muted-foreground truncate">{p.category}</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
+                          {p.category}
+                        </p>
                       </div>
 
-                      <div className="mt-2 flex items-center justify-between pt-1 border-t border-border/40">
-                        <span className="text-sm font-extrabold text-foreground">{brl(p.price)}</span>
+                      <div className="mt-2 flex items-center justify-between pt-1.5 border-t border-border/50">
+                        <span className="text-sm font-black text-primary">{brl(p.price)}</span>
 
                         {isOutOfStock ? (
                           <span className="text-[10px] font-bold text-destructive">Zerado</span>
@@ -442,7 +756,9 @@ function Pdv() {
                             >
                               <Minus className="h-3 w-3" />
                             </button>
-                            <span className="w-4 text-center text-xs font-bold text-primary">{q}</span>
+                            <span className="w-4 text-center text-xs font-bold text-primary">
+                              {q}
+                            </span>
                             <button
                               type="button"
                               onClick={() => change(p.id, 1)}
@@ -469,37 +785,45 @@ function Pdv() {
             )}
           </div>
 
-          {/* Coluna Direita: Venda Atual (Caixa / Checkout Fixo) */}
-          <aside className="hidden lg:flex flex-col rounded-2xl border bg-card p-4 shadow-sm h-[calc(100vh-85px)] sticky top-[73px]">
-            <div className="flex items-center justify-between border-b pb-3">
-              <div className="flex items-center gap-2">
-                <ShoppingBag className="h-5 w-5 text-primary" />
-                <h3 className="font-display text-base font-extrabold text-foreground">
-                  Comanda / Venda Atual
-                </h3>
+          {/* Coluna Direita: Venda Atual (Comanda Moderna Fixa) */}
+          <aside className="hidden lg:flex flex-col rounded-2xl border border-border/80 bg-card/95 p-4 shadow-lg backdrop-blur-md h-[calc(100vh-85px)] sticky top-[73px]">
+            <div className="flex items-center justify-between border-b border-border/70 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-electric/15 text-primary">
+                  <ShoppingBag className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-extrabold text-foreground leading-tight">
+                    Comanda Atual
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    {count === 0 ? "Caixa livre" : `${count} unidade(s) no pedido`}
+                  </p>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={resetSaleEnvironment}
-                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition font-semibold rounded-lg hover:bg-secondary px-2 py-1"
+                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition font-bold rounded-xl border border-border/60 hover:border-primary/50 bg-background/60 px-2.5 py-1.5"
                 title="Limpar e preparar para novo pedido"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Novo Pedido
+                <RotateCcw className="h-3.5 w-3.5" /> Limpar
               </button>
             </div>
 
             {/* Lista dos Itens na Venda Atual */}
-            <div className="flex-1 overflow-y-auto py-3 space-y-2.5">
+            <div className="flex-1 overflow-y-auto py-3 space-y-2 pr-1">
               {items.length === 0 ? (
                 <div className="h-full grid place-items-center text-center p-6 text-muted-foreground">
                   <div>
-                    <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary">
-                      <ShoppingBag className="h-6 w-6" />
+                    <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                      <Sparkles className="h-6 w-6" />
                     </div>
                     <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-500">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Caixa Livre · Novo Pedido
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Pronto para Nova Venda
                     </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Toque nos produtos ao lado para iniciar a venda.
+                    <p className="mt-2 text-xs text-muted-foreground max-w-[220px] mx-auto">
+                      Clique nos produtos ao lado para adicionar itens à comanda.
                     </p>
                   </div>
                 </div>
@@ -507,13 +831,13 @@ function Pdv() {
                 items.map((i) => (
                   <div
                     key={i.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/50 p-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-background/70 p-2.5 text-xs transition hover:border-primary/40"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold text-foreground">{i.name}</p>
                       <p className="text-[11px] text-muted-foreground">
-                        {brl(i.price)} cada · Subtotal:{" "}
-                        <span className="font-semibold text-foreground">
+                        {brl(i.price)} un ·{" "}
+                        <span className="font-extrabold text-primary">
                           {brl(i.price * i.qty)}
                         </span>
                       </p>
@@ -521,14 +845,16 @@ function Pdv() {
 
                     <div className="flex items-center gap-1 rounded-lg bg-secondary px-1 py-0.5">
                       <button
+                        type="button"
                         onClick={() => change(i.id, -1)}
                         className="grid h-6 w-6 place-items-center text-muted-foreground hover:text-foreground"
                         aria-label="Diminuir"
                       >
                         <Minus className="h-3 w-3" />
                       </button>
-                      <span className="w-4 text-center font-bold text-primary">{i.qty}</span>
+                      <span className="w-5 text-center font-extrabold text-primary">{i.qty}</span>
                       <button
+                        type="button"
                         onClick={() => change(i.id, 1)}
                         className="grid h-6 w-6 place-items-center text-primary hover:text-primary/80"
                         aria-label="Aumentar"
@@ -541,21 +867,68 @@ function Pdv() {
               )}
             </div>
 
-            {/* Seção de Pagamento e Finalização */}
-            <div className="border-t pt-3 space-y-3">
+            {/* Seção de Frete Opcional + Pagamento + Finalização */}
+            <div className="border-t border-border/70 pt-3 space-y-3">
+              {/* Seletor rápido de Frete (Opcional para entregas lançadas no PDV) */}
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <Bike className="h-3.5 w-3.5 text-primary" /> Taxa de Entrega (Opcional)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFreightModalOpen(true)}
+                    className="text-[11px] font-bold text-primary hover:underline"
+                  >
+                    Editar valores
+                  </button>
+                </div>
+                <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFreightId(null)}
+                    className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                      selectedFreightId === null
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "border-border/70 bg-background text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Balcão (R$ 0)
+                  </button>
+                  {shippingRates.map((rate) => (
+                    <button
+                      key={rate.id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedFreightId(selectedFreightId === rate.id ? null : rate.id)
+                      }
+                      className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                        selectedFreightId === rate.id
+                          ? "border-primary bg-electric text-primary-foreground shadow-sm"
+                          : "border-border/70 bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                      }`}
+                    >
+                      {rate.name} ({brl(rate.price)})
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Forma de Recebimento */}
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   Forma de Recebimento
                 </span>
                 <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                   {payments.map(({ name, icon: Icon }) => (
                     <button
                       key={name}
+                      type="button"
                       onClick={() => setPayment(name)}
                       className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
                         payment === name
                           ? "border-primary bg-electric text-primary-foreground shadow-sm"
-                          : "bg-background text-muted-foreground hover:border-primary hover:text-foreground"
+                          : "border-border/70 bg-background text-muted-foreground hover:border-primary hover:text-foreground"
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
@@ -567,7 +940,7 @@ function Pdv() {
 
               {/* Cálculo de Troco se Dinheiro */}
               {payment === "Dinheiro" && (
-                <div className="rounded-xl border bg-background/50 p-2 text-xs space-y-1.5">
+                <div className="rounded-xl border border-border/70 bg-background/60 p-2.5 text-xs space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-muted-foreground">Valor Recebido:</span>
                     <input
@@ -575,11 +948,11 @@ function Pdv() {
                       placeholder="Ex: 50.00"
                       value={cashReceived}
                       onChange={(e) => setCashReceived(e.target.value)}
-                      className="w-24 h-7 text-right rounded-md border bg-background px-2 text-xs outline-none focus:border-primary font-bold"
+                      className="w-24 h-7 text-right rounded-lg border bg-background px-2 text-xs outline-none focus:border-primary font-bold"
                     />
                   </div>
                   {Number(cashReceived) > total && (
-                    <div className="flex items-center justify-between font-bold text-primary text-xs pt-1 border-t">
+                    <div className="flex items-center justify-between font-bold text-primary text-xs pt-1 border-t border-border/50">
                       <span>Troco a devolver:</span>
                       <span>{brl(Number(cashReceived) - total)}</span>
                     </div>
@@ -588,12 +961,15 @@ function Pdv() {
               )}
 
               {/* Total Geral */}
-              <div className="flex items-baseline justify-between rounded-xl bg-secondary/40 px-3 py-2.5">
+              <div className="flex items-baseline justify-between rounded-xl border border-primary/25 bg-primary/10 px-3.5 py-2.5">
                 <div>
                   <span className="text-xs text-muted-foreground uppercase font-bold block">
                     Total a Pagar
                   </span>
-                  <span className="text-[10px] text-muted-foreground">{count} item(s)</span>
+                  <span className="text-[10px] text-muted-foreground">
+                    {count} item(s)
+                    {selectedFreight ? ` + Frete (${selectedFreight.name})` : ""}
+                  </span>
                 </div>
                 <span className="text-2xl font-black text-primary">{brl(total)}</span>
               </div>
@@ -604,7 +980,7 @@ function Pdv() {
                 onClick={() => finalize.mutate()}
                 className="h-12 w-full rounded-xl bg-electric text-sm font-extrabold text-primary-foreground shadow-glow hover:opacity-95 disabled:opacity-40"
               >
-                {finalize.isPending ? "Registrando no Caixa..." : "Finalizar Venda (Enter)"}
+                {finalize.isPending ? "Registrando no Caixa..." : "Finalizar Venda"}
               </Button>
             </div>
           </aside>
@@ -614,10 +990,12 @@ function Pdv() {
       {/* ============================================================ */}
       {/* MOBILE BARRA INFERIOR                                        */}
       {/* ============================================================ */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card p-3 lg:hidden shadow-lg">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur-lg p-3 lg:hidden shadow-lg">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-muted-foreground">{count} item(s) no carrinho</p>
+            <p className="text-xs text-muted-foreground">
+              {count} item(s){selectedFreight ? ` + Frete ${selectedFreight.name}` : ""}
+            </p>
             <p className="text-lg font-black text-primary">{brl(total)}</p>
           </div>
           <Button
@@ -704,13 +1082,404 @@ function Pdv() {
       />
 
       {/* ============================================================ */}
-      {/* MODAL 2: AGENDA E VENDAS DO DIA COM DETALHES COMPLETOS       */}
+      {/* MODAL 2: AGENDA DO ANO E VENDAS DO DIA ATUALIZADAS           */}
       {/* ============================================================ */}
       <SalesAgendaModal
         open={agendaModalOpen}
         onOpenChange={setAgendaModalOpen}
       />
+
+      {/* ============================================================ */}
+      {/* MODAL 3: GERENCIADOR DE FRETE POR REGIÃO                     */}
+      {/* ============================================================ */}
+      <FreightManagerModal
+        open={freightModalOpen}
+        onOpenChange={setFreightModalOpen}
+        rates={shippingRates}
+      />
+
+      {/* ============================================================ */}
+      {/* MODAL 4: GERENCIADOR RÁPIDO DE PRODUTOS E PREÇOS NO PDV      */}
+      {/* ============================================================ */}
+      <ProductsQuickModal
+        open={productsModalOpen}
+        onOpenChange={setProductsModalOpen}
+        products={products}
+      />
     </div>
+  );
+}
+
+// --------------------------------------------------------------------
+// COMPONENTE DO MODAL DE TAXAS DE FRETE POR REGIÃO (EDITÁVEL NO PDV)
+// --------------------------------------------------------------------
+function FreightManagerModal({
+  open,
+  onOpenChange,
+  rates,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  rates: ShippingRate[];
+}) {
+  const queryClient = useQueryClient();
+  const saveRatesFn = useServerFn(saveShippingRates);
+  const deleteRateFn = useServerFn(deleteShippingRate);
+
+  const [drafts, setDrafts] = useState<
+    { id?: string; name: string; price: string; sort_order?: number }[]
+  >([]);
+  const [newRegionName, setNewRegionName] = useState("");
+  const [newRegionPrice, setNewRegionPrice] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setDrafts(
+        rates.map((r, i) => ({
+          id: r.id,
+          name: r.name,
+          price: r.price.toFixed(2),
+          sort_order: r.sort_order ?? 1001 + i,
+        })),
+      );
+    }
+  }, [open, rates]);
+
+  const handleSaveAll = async () => {
+    const parsed = drafts
+      .map((d, idx) => ({
+        ...(d.id !== undefined ? { id: d.id } : {}),
+        name: d.name.trim(),
+        price: Number(String(d.price).replace(",", ".")),
+        sort_order: d.sort_order ?? 1001 + idx,
+      }))
+      .filter((d) => d.name.length > 0 && Number.isFinite(d.price) && d.price >= 0);
+
+    if (parsed.length === 0) {
+      toast.error("Informe ao menos uma região válida.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await saveRatesFn({ data: { rates: parsed } });
+      toast.success("Valores de frete atualizados no site e no PDV!");
+      await queryClient.invalidateQueries({ queryKey: ["shippingRates"] });
+      onOpenChange(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao salvar valores de frete.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddRegion = () => {
+    const name = newRegionName.trim();
+    const priceNum = Number(newRegionPrice.replace(",", "."));
+    if (!name || !Number.isFinite(priceNum) || priceNum < 0) {
+      toast.error("Preencha o nome da região e um valor válido.");
+      return;
+    }
+    setDrafts((prev) => [
+      ...prev,
+      { name, price: priceNum.toFixed(2), sort_order: 1001 + prev.length },
+    ]);
+    setNewRegionName("");
+    setNewRegionPrice("");
+  };
+
+  const handleRemoveRegion = async (idx: number) => {
+    const item = drafts[idx];
+    if (!item) return;
+    const isUuid =
+      item.id &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id);
+    if (isUuid) {
+      try {
+        await deleteRateFn({ data: { id: item.id! } });
+        queryClient.invalidateQueries({ queryKey: ["shippingRates"] });
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Erro ao remover região.");
+        return;
+      }
+    }
+    setDrafts((prev) => prev.filter((_, i) => i !== idx));
+    toast.success(`Região "${item.name}" removida.`);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl max-h-[90vh] flex flex-col p-6 overflow-hidden">
+        <DialogHeader className="border-b pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-electric/15 text-primary">
+              <Bike className="h-5 w-5" />
+            </div>
+            <div>
+              <DialogTitle className="font-display text-xl font-bold">
+                Custos de Frete por Região
+              </DialogTitle>
+              <p className="text-xs text-muted-foreground">
+                Altere os valores de entrega exibidos na página principal, no checkout e no PDV.
+              </p>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="flex-1 overflow-y-auto space-y-3 py-2 pr-1">
+          {drafts.map((item, idx) => (
+            <div
+              key={item.id ?? idx}
+              className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-3"
+            >
+              <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                <MapPin className="h-4 w-4 text-primary shrink-0" />
+                <input
+                  type="text"
+                  value={item.name}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setDrafts((prev) =>
+                      prev.map((r, i) => (i === idx ? { ...r, name: val } : r)),
+                    );
+                  }}
+                  className="h-9 w-full rounded-lg border bg-background px-3 text-xs sm:text-sm font-bold outline-none focus:border-primary"
+                  placeholder="Nome da região"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-muted-foreground">R$</span>
+                <input
+                  type="number"
+                  step="0.50"
+                  min="0"
+                  value={item.price}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setDrafts((prev) =>
+                      prev.map((r, i) => (i === idx ? { ...r, price: val } : r)),
+                    );
+                  }}
+                  className="h-9 w-24 rounded-lg border bg-background px-2.5 text-right text-sm font-extrabold text-primary outline-none focus:border-primary"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveRegion(idx)}
+                  className="grid h-9 w-9 place-items-center rounded-lg border border-border/60 text-muted-foreground hover:border-destructive hover:text-destructive transition"
+                  title="Remover região"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+
+          {/* Adicionar nova região */}
+          <div className="rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3 space-y-2">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-primary block">
+              + Adicionar Nova Região de Entrega
+            </span>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={newRegionName}
+                onChange={(e) => setNewRegionName(e.target.value)}
+                placeholder="Ex: Jardim São Paulo"
+                className="h-9 flex-1 rounded-lg border bg-background px-3 text-xs font-semibold outline-none focus:border-primary"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  step="0.50"
+                  min="0"
+                  value={newRegionPrice}
+                  onChange={(e) => setNewRegionPrice(e.target.value)}
+                  placeholder="Valor (R$)"
+                  className="h-9 w-28 rounded-lg border bg-background px-3 text-xs font-bold outline-none focus:border-primary"
+                />
+                <Button
+                  type="button"
+                  onClick={handleAddRegion}
+                  variant="outline"
+                  className="h-9 border-primary text-primary hover:bg-primary/10 font-bold text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Incluir
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 border-t pt-3">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+          <Button
+            disabled={saving}
+            onClick={handleSaveAll}
+            className="bg-electric font-extrabold text-primary-foreground shadow-glow"
+          >
+            <Save className="mr-1.5 h-4 w-4" />
+            {saving ? "Salvando..." : "Salvar Valores de Frete"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// --------------------------------------------------------------------
+// COMPONENTE DO MODAL RÁPIDO DE PRODUTOS E PREÇOS NO PDV
+// --------------------------------------------------------------------
+function ProductsQuickModal({
+  open,
+  onOpenChange,
+  products,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  products: {
+    id: string;
+    name: string;
+    category: string;
+    price: number;
+    image_url?: string | null;
+    stock_quantity: number | null;
+  }[];
+}) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const updatePricesFn = useServerFn(updatePrices);
+
+  const [search, setSearch] = useState("");
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter(
+      (p) => !q || `${p.name} ${p.category}`.toLowerCase().includes(q),
+    );
+  }, [products, search]);
+
+  const handleSaveSinglePrice = async (id: string, currentPrice: number) => {
+    const raw = priceDrafts[id];
+    if (raw === undefined) return;
+    const parsed = Number(raw.replace(",", "."));
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed === currentPrice) return;
+
+    setSavingId(id);
+    try {
+      await updatePricesFn({ data: { changes: [{ id, price: parsed }] } });
+      toast.success("Preço atualizado com sucesso!");
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["allProducts"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao atualizar preço.");
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-6 overflow-hidden">
+        <DialogHeader className="border-b pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-electric/15 text-primary">
+                <Package className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="font-display text-xl font-bold">
+                  Produtos e Preços do Catálogo
+                </DialogTitle>
+                <p className="text-xs text-muted-foreground">
+                  Ajuste preços rapidamente no PDV ou abra a tela completa de cadastros.
+                </p>
+              </div>
+            </div>
+
+            <Button
+              onClick={() => {
+                onOpenChange(false);
+                navigate({ to: "/admin" });
+              }}
+              variant="outline"
+              size="sm"
+              className="text-xs font-bold border-primary text-primary hover:bg-primary/10"
+            >
+              <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
+              Gerenciar Fotos / Novo Produto
+            </Button>
+          </div>
+        </DialogHeader>
+
+        <div className="relative pt-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar produto para alterar preço..."
+            className="h-10 w-full rounded-xl border bg-background pl-9 pr-3 text-xs sm:text-sm outline-none focus:border-primary"
+          />
+        </div>
+
+        <div className="flex-1 overflow-y-auto divide-y divide-border/60 pr-1">
+          {filtered.map((p) => {
+            const draftVal = priceDrafts[p.id] ?? p.price.toFixed(2);
+            const isSaving = savingId === p.id;
+            return (
+              <div key={p.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <ProductPhoto
+                    url={p.image_url ?? null}
+                    name={p.name}
+                    className="h-10 w-10 rounded-lg shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-bold text-xs sm:text-sm truncate text-foreground">
+                      {p.name}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {p.category} · Estoque: {p.stock_quantity ?? 100} un
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-muted-foreground">R$</span>
+                  <input
+                    type="number"
+                    step="0.50"
+                    min="0"
+                    value={draftVal}
+                    onChange={(e) =>
+                      setPriceDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleSaveSinglePrice(p.id, p.price);
+                    }}
+                    className="h-8 w-24 rounded-lg border bg-card px-2 text-right text-xs font-extrabold text-primary outline-none focus:border-primary"
+                  />
+                  <Button
+                    size="sm"
+                    disabled={isSaving}
+                    onClick={() => handleSaveSinglePrice(p.id, p.price)}
+                    className="h-8 rounded-lg bg-electric px-2.5 text-xs font-bold text-primary-foreground"
+                  >
+                    Salvar
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -805,7 +1574,6 @@ function StockManagerModal({
               </div>
             </div>
 
-            {/* Botão de Repor Todos para 100un */}
             <Button
               onClick={handleResetAllTo100}
               variant="outline"
@@ -960,7 +1728,7 @@ function StockManagerModal({
 }
 
 // --------------------------------------------------------------------
-// COMPONENTE DO MODAL DE VENDAS DO DIA & AGENDA DETALHADA
+// COMPONENTE DO MODAL DE VENDAS DO DIA & AGENDA COMPLETA DO ANO
 // --------------------------------------------------------------------
 function SalesAgendaModal({
   open,
@@ -969,7 +1737,9 @@ function SalesAgendaModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const queryClient = useQueryClient();
   const fetchAgendaFn = useServerFn(listSalesAgenda);
+  const updateStatusFn = useServerFn(setOrderStatus);
 
   const todayStr = useMemo(
     () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()),
@@ -977,19 +1747,37 @@ function SalesAgendaModal({
   );
 
   const [selectedDate, setSelectedDate] = useState(todayStr);
-  const [filterSource, setFilterSource] = useState<"all" | "pos" | "site">("all");
+  const [selectedYear, setSelectedYear] = useState(() => Number(todayStr.slice(0, 4)));
+  const [selectedMonth, setSelectedMonth] = useState(() => Number(todayStr.slice(5, 7)) - 1);
+  const [showYearAgenda, setShowYearAgenda] = useState(true);
+  const [filterSource, setFilterSource] = useState<"all" | "pdv" | "site">("all");
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["salesAgenda", selectedDate],
-    queryFn: () => fetchAgendaFn({ data: { date: selectedDate } }),
+  const { data, isLoading, isFetching, refetch } = useQuery({
+    queryKey: ["salesAgenda", selectedDate, selectedYear],
+    queryFn: () => fetchAgendaFn({ data: { date: selectedDate, year: selectedYear } }),
     enabled: open,
+    refetchInterval: 5000,
+    staleTime: 0,
   });
 
-  const rawSales = data?.sales ?? [];
+  const rawSales = (data?.sales ?? []).filter((s) => s.status !== "cancelled");
   const sales = useMemo(() => {
     if (filterSource === "all") return rawSales;
-    return rawSales.filter((s) => s.source === filterSource);
+    if (filterSource === "pdv") {
+      return rawSales.filter((s) => s.source === "pdv" || s.source === "pos");
+    }
+    return rawSales.filter((s) => s.source === "site");
   }, [rawSales, filterSource]);
+
+  const pdvCount = useMemo(
+    () => rawSales.filter((s) => s.source === "pdv" || s.source === "pos").length,
+    [rawSales],
+  );
+  const siteCount = useMemo(
+    () => rawSales.filter((s) => s.source === "site").length,
+    [rawSales],
+  );
 
   const metrics = useMemo(() => {
     const total = sales.reduce((acc, s) => acc + Number(s.total), 0);
@@ -1002,7 +1790,6 @@ function SalesAgendaModal({
       0,
     );
 
-    // Forma de pagamento breakdown
     const byPayment: Record<string, number> = {};
     sales.forEach((s) => {
       byPayment[s.payment_method] = (byPayment[s.payment_method] ?? 0) + Number(s.total);
@@ -1011,208 +1798,477 @@ function SalesAgendaModal({
     return { total, count, avg, totalItems, byPayment };
   }, [sales]);
 
+  // Build calendar days for the selectedYear & selectedMonth
+  const calendarDays = useMemo(() => {
+    const firstDayOfWeek = new Date(selectedYear, selectedMonth, 1).getDay(); // 0 (Sun) - 6 (Sat)
+    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+    const cells: (null | { day: number; dateStr: string; count: number; total: number })[] = [];
+
+    for (let i = 0; i < firstDayOfWeek; i++) {
+      cells.push(null);
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const mStr = String(selectedMonth + 1).padStart(2, "0");
+      const dStr = String(d).padStart(2, "0");
+      const fullDate = `${selectedYear}-${mStr}-${dStr}`;
+      const stat = data?.yearSummary?.byDate?.[fullDate] ?? { count: 0, total: 0 };
+      cells.push({
+        day: d,
+        dateStr: fullDate,
+        count: stat.count,
+        total: stat.total,
+      });
+    }
+    return cells;
+  }, [selectedYear, selectedMonth, data?.yearSummary?.byDate]);
+
+  const handleOrderStatus = async (id: string, status: "confirmed" | "cancelled") => {
+    setUpdatingOrderId(id);
+    try {
+      await updateStatusFn({ data: { id, status } });
+      toast.success(
+        status === "confirmed" ? "Pedido confirmado!" : "Pedido cancelado.",
+      );
+      await refetch();
+      queryClient.invalidateQueries({ queryKey: ["todaySales"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao atualizar pedido.");
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-6 overflow-hidden">
+      <DialogContent className="max-w-5xl max-h-[92vh] flex flex-col p-6 overflow-hidden">
         <DialogHeader className="border-b pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-6 w-6 text-electric" />
+            <div className="flex items-center gap-2.5">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-electric/15 text-primary">
+                <Calendar className="h-5 w-5" />
+              </div>
               <div>
                 <DialogTitle className="font-display text-xl font-bold">
-                  Agenda e Vendas do Caixa
+                  Vendas do Dia & Agenda do Ano ({selectedYear})
                 </DialogTitle>
                 <p className="text-xs text-muted-foreground">
-                  Acompanhamento detalhado do fluxo diário de vendas, canais e entregas.
+                  Relatório em tempo real do PDV e pedidos do site com calendário anual completo.
                 </p>
               </div>
             </div>
 
-            {/* Seletor de Data / Agenda */}
-            <div className="flex items-center gap-2 self-start sm:self-auto">
+            {/* Controles de Data, Agenda do Ano e Atualizar */}
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
               <button
-                onClick={() => setSelectedDate(todayStr)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition border ${
+                type="button"
+                onClick={() => setShowYearAgenda((v) => !v)}
+                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition border ${
+                  showYearAgenda
+                    ? "bg-primary/15 text-primary border-primary"
+                    : "bg-card text-muted-foreground hover:border-primary"
+                }`}
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                {showYearAgenda ? "Ocultar Agenda do Ano" : "Abrir Agenda do Ano"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const yr = Number(todayStr.slice(0, 4));
+                  const mo = Number(todayStr.slice(5, 7)) - 1;
+                  setSelectedYear(yr);
+                  setSelectedMonth(mo);
+                  setSelectedDate(todayStr);
+                }}
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition border ${
                   selectedDate === todayStr
-                    ? "bg-electric text-primary-foreground border-primary"
+                    ? "bg-electric text-primary-foreground border-primary shadow-sm"
                     : "bg-card text-muted-foreground hover:border-primary"
                 }`}
               >
                 Hoje
               </button>
+
               <input
                 type="date"
                 value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="h-8 rounded-lg border bg-background px-2 text-xs font-semibold focus:border-primary outline-none"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) return;
+                  setSelectedDate(val);
+                  setSelectedYear(Number(val.slice(0, 4)));
+                  setSelectedMonth(Number(val.slice(5, 7)) - 1);
+                }}
+                className="h-8 rounded-xl border bg-background px-2.5 text-xs font-bold focus:border-primary outline-none"
               />
+
+              <button
+                type="button"
+                onClick={() => {
+                  refetch();
+                  queryClient.invalidateQueries({ queryKey: ["todaySales"] });
+                }}
+                className="flex items-center gap-1 rounded-xl border bg-card px-2.5 py-1.5 text-xs font-bold text-muted-foreground hover:border-primary hover:text-primary transition"
+                title="Atualizar vendas agora"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-primary" : ""}`} />
+                <span className="hidden sm:inline">Atualizar</span>
+              </button>
             </div>
           </div>
         </DialogHeader>
 
-        {/* Métricas do Dia */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
-          <div className="rounded-xl border bg-card p-3 shadow-sm">
-            <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-              Faturamento Total
-            </span>
-            <span className="text-xl font-black text-primary">{brl(metrics.total)}</span>
-          </div>
-          <div className="rounded-xl border bg-card p-3 shadow-sm">
-            <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-              Vendas Registradas
-            </span>
-            <span className="text-xl font-black text-foreground">{metrics.count}</span>
-          </div>
-          <div className="rounded-xl border bg-card p-3 shadow-sm">
-            <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-              Ticket Médio
-            </span>
-            <span className="text-xl font-black text-foreground">{brl(metrics.avg)}</span>
-          </div>
-          <div className="rounded-xl border bg-card p-3 shadow-sm">
-            <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-              Itens Vendidos
-            </span>
-            <span className="text-xl font-black text-foreground">{metrics.totalItems} un</span>
-          </div>
-        </div>
-
-        {/* Breakdown de Pagamentos */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-          <span className="font-bold text-muted-foreground">Por Pagamento:</span>
-          {Object.entries(metrics.byPayment).map(([pay, val]) => (
-            <span
-              key={pay}
-              className="rounded-lg border bg-background px-2.5 py-1 text-xs font-semibold"
-            >
-              <strong>{pay}:</strong> {brl(val)}
-            </span>
-          ))}
-        </div>
-
-        {/* Filtros por canal */}
-        <div className="flex items-center justify-between border-t pt-3">
-          <div className="flex items-center gap-1.5 rounded-lg bg-secondary p-1">
-            <button
-              onClick={() => setFilterSource("all")}
-              className={`rounded-md px-3 py-1 text-xs font-bold transition ${
-                filterSource === "all" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-              }`}
-            >
-              Todos ({rawSales.length})
-            </button>
-            <button
-              onClick={() => setFilterSource("pos")}
-              className={`rounded-md px-3 py-1 text-xs font-bold transition ${
-                filterSource === "pos" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-              }`}
-            >
-              Balcão PDV ({rawSales.filter((s) => s.source === "pos").length})
-            </button>
-            <button
-              onClick={() => setFilterSource("site")}
-              className={`rounded-md px-3 py-1 text-xs font-bold transition ${
-                filterSource === "site" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-              }`}
-            >
-              Site / Delivery ({rawSales.filter((s) => s.source === "site").length})
-            </button>
-          </div>
-          <span className="text-xs text-muted-foreground font-semibold">
-            {sales.length} venda(s) encontrada(s)
-          </span>
-        </div>
-
-        {/* Histórico / Agenda de Vendas */}
-        <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-          {isLoading ? (
-            <p className="py-12 text-center text-sm text-muted-foreground">Carregando vendas...</p>
-          ) : sales.length === 0 ? (
-            <div className="py-16 text-center text-muted-foreground">
-              <Calendar className="mx-auto h-12 w-12 text-muted-foreground/30" />
-              <p className="mt-2 font-bold text-sm">Nenhuma venda registrada nesta data</p>
-              <p className="text-xs">Selecione outro dia ou realize novas vendas no caixa.</p>
-            </div>
-          ) : (
-            sales.map((s) => (
-              <div
-                key={s.id}
-                className="rounded-xl border bg-card p-3.5 shadow-sm space-y-2 hover:border-primary/50 transition"
-              >
-                {/* Linha Superior da Venda */}
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-primary">
-                      #{s.id.slice(0, 8).toUpperCase()}
-                    </span>
-                    <span
-                      className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${
-                        s.source === "site"
-                          ? "bg-electric/20 text-primary"
-                          : "bg-secondary text-foreground"
-                      }`}
-                    >
-                      {s.source === "site" ? "Site / Delivery" : "Caixa PDV"}
-                    </span>
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {new Date(s.created_at).toLocaleTimeString("pt-BR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                  </div>
-
-                  <div className="text-right">
-                    <span className="text-base font-extrabold text-foreground">{brl(s.total)}</span>
-                    <span className="text-xs text-muted-foreground block">{s.payment_method}</span>
-                  </div>
+        <div className="flex-1 overflow-y-auto space-y-4 pr-1 pt-2">
+          {/* ============================================================ */}
+          {/* AGENDA DO ANO (12 MESES + CALENDÁRIO DO MÊS)                 */}
+          {/* ============================================================ */}
+          {showYearAgenda && (
+            <div className="rounded-2xl border border-primary/25 bg-card/70 p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-primary">
+                    📅 Agenda Anual de Vendas
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Selecione o mês e o dia para consultar o histórico
+                  </span>
                 </div>
 
-                {/* Dados de entrega se for site */}
-                {s.source === "site" && (
-                  <div className="rounded-lg bg-background/60 p-2 text-xs space-y-1">
-                    <p className="font-semibold text-foreground">
-                      Cliente: {s.customer_name || "Não informado"}{" "}
-                      {s.customer_phone ? `· ${s.customer_phone}` : ""}
-                    </p>
-                    <p className="text-muted-foreground flex items-center gap-1">
-                      {s.delivery_mode === "entrega" ? (
-                        <>
-                          <Bike className="h-3.5 w-3.5 text-primary" />
-                          <span>Entrega: {s.delivery_address}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Store className="h-3.5 w-3.5 text-primary" />
-                          <span>Retirada no balcão da adega</span>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                )}
-
-                {/* Itens da Venda */}
-                {s.sale_items && s.sale_items.length > 0 && (
-                  <div className="border-t pt-2">
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-muted-foreground">
-                      {s.sale_items.map((item, idx) => (
-                        <li key={idx} className="flex justify-between gap-2 truncate">
-                          <span className="truncate">
-                            • {item.quantity}x {item.name}
-                          </span>
-                          <span className="font-semibold text-foreground shrink-0">
-                            {brl(item.unit_price * item.quantity)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                {/* Seletor de Ano */}
+                <div className="flex items-center gap-1 rounded-xl border bg-background p-1">
+                  {[selectedYear - 1, selectedYear, selectedYear + 1].map((yr) => (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => setSelectedYear(yr)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                        selectedYear === yr
+                          ? "bg-electric text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {yr}
+                    </button>
+                  ))}
+                </div>
               </div>
-            ))
+
+              {/* Grid dos 12 Meses do Ano */}
+              <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-1.5">
+                {MONTH_NAMES.map((mName, mIdx) => {
+                  const key = `${selectedYear}-${String(mIdx + 1).padStart(2, "0")}`;
+                  const stat = data?.yearSummary?.byMonth?.[key] ?? { count: 0, total: 0 };
+                  const isActiveMonth = selectedMonth === mIdx;
+                  return (
+                    <button
+                      key={mName}
+                      type="button"
+                      onClick={() => {
+                        setSelectedMonth(mIdx);
+                        const newDate = `${selectedYear}-${String(mIdx + 1).padStart(2, "0")}-01`;
+                        setSelectedDate(newDate);
+                      }}
+                      className={`flex flex-col items-start justify-between rounded-xl border p-2 text-left transition ${
+                        isActiveMonth
+                          ? "border-primary bg-electric/15 ring-1 ring-primary"
+                          : stat.count > 0
+                            ? "border-border/80 bg-background hover:border-primary/50"
+                            : "border-border/40 bg-background/40 opacity-75 hover:opacity-100"
+                      }`}
+                    >
+                      <span
+                        className={`text-[11px] font-extrabold ${
+                          isActiveMonth ? "text-primary" : "text-foreground"
+                        }`}
+                      >
+                        {mName.slice(0, 3)}
+                      </span>
+                      <span className="mt-1 text-[10px] font-bold text-primary truncate w-full">
+                        {stat.total > 0 ? brl(stat.total) : "R$ 0"}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground">
+                        {stat.count} venda(s)
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Calendário Diário do Mês Selecionado */}
+              <div className="rounded-xl border border-border/70 bg-background/70 p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-extrabold text-foreground">
+                    {MONTH_NAMES[selectedMonth]} de {selectedYear}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Dia selecionado:{" "}
+                    <strong className="text-primary">
+                      {selectedDate.split("-").reverse().join("/")}
+                    </strong>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                  <span>Dom</span>
+                  <span>Seg</span>
+                  <span>Ter</span>
+                  <span>Qua</span>
+                  <span>Qui</span>
+                  <span>Sex</span>
+                  <span>Sáb</span>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1">
+                  {calendarDays.map((cell, idx) => {
+                    if (!cell) {
+                      return <div key={`empty-${idx}`} className="h-11 rounded-lg bg-transparent" />;
+                    }
+                    const isSelected = cell.dateStr === selectedDate;
+                    const isToday = cell.dateStr === todayStr;
+                    const hasSales = cell.count > 0;
+                    return (
+                      <button
+                        key={cell.dateStr}
+                        type="button"
+                        onClick={() => setSelectedDate(cell.dateStr)}
+                        className={`flex h-11 flex-col items-center justify-center rounded-lg border text-xs transition ${
+                          isSelected
+                            ? "border-primary bg-electric text-primary-foreground font-black shadow-sm"
+                            : hasSales
+                              ? "border-primary/40 bg-primary/10 text-foreground hover:border-primary"
+                              : "border-border/50 bg-card/50 text-muted-foreground hover:border-border"
+                        } ${isToday && !isSelected ? "ring-1 ring-primary" : ""}`}
+                      >
+                        <span className="text-[11px] font-extrabold leading-none">{cell.day}</span>
+                        {hasSales && (
+                          <span
+                            className={`mt-0.5 text-[9px] font-bold leading-none ${
+                              isSelected ? "text-primary-foreground" : "text-primary"
+                            }`}
+                          >
+                            {cell.count}v · R${Math.round(cell.total)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           )}
+
+          {/* Métricas do Dia Selecionado */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="rounded-xl border bg-card p-3 shadow-sm">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                Faturamento ({selectedDate.split("-").reverse().join("/")})
+              </span>
+              <span className="text-xl font-black text-primary">{brl(metrics.total)}</span>
+            </div>
+            <div className="rounded-xl border bg-card p-3 shadow-sm">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                Vendas Registradas
+              </span>
+              <span className="text-xl font-black text-foreground">{metrics.count}</span>
+            </div>
+            <div className="rounded-xl border bg-card p-3 shadow-sm">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                Ticket Médio
+              </span>
+              <span className="text-xl font-black text-foreground">{brl(metrics.avg)}</span>
+            </div>
+            <div className="rounded-xl border bg-card p-3 shadow-sm">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                Itens Vendidos
+              </span>
+              <span className="text-xl font-black text-foreground">{metrics.totalItems} un</span>
+            </div>
+          </div>
+
+          {/* Breakdown de Pagamentos */}
+          {Object.keys(metrics.byPayment).length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-bold text-muted-foreground">Por Pagamento:</span>
+              {Object.entries(metrics.byPayment).map(([pay, val]) => (
+                <span
+                  key={pay}
+                  className="rounded-lg border bg-background px-2.5 py-1 text-xs font-semibold"
+                >
+                  <strong>{pay}:</strong> {brl(val)}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Filtros por canal */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+            <div className="flex items-center gap-1.5 rounded-xl bg-secondary p-1">
+              <button
+                type="button"
+                onClick={() => setFilterSource("all")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  filterSource === "all"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground"
+                }`}
+              >
+                Todos ({rawSales.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterSource("pdv")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  filterSource === "pdv"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground"
+                }`}
+              >
+                Balcão PDV ({pdvCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterSource("site")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  filterSource === "site"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground"
+                }`}
+              >
+                Site / Delivery ({siteCount})
+              </button>
+            </div>
+            <span className="text-xs text-muted-foreground font-semibold">
+              {sales.length} venda(s) exibida(s)
+            </span>
+          </div>
+
+          {/* Lista de Vendas da Data Selecionada */}
+          <div className="space-y-3">
+            {isLoading ? (
+              <p className="py-12 text-center text-sm text-muted-foreground">
+                Carregando vendas...
+              </p>
+            ) : sales.length === 0 ? (
+              <div className="py-12 text-center text-muted-foreground rounded-2xl border border-dashed">
+                <Calendar className="mx-auto h-10 w-10 text-muted-foreground/30" />
+                <p className="mt-2 font-bold text-sm">Nenhuma venda registrada nesta data</p>
+                <p className="text-xs">
+                  Selecione outro dia no calendário acima ou registre uma nova venda no caixa.
+                </p>
+              </div>
+            ) : (
+              sales.map((s) => (
+                <div
+                  key={s.id}
+                  className="rounded-xl border bg-card p-3.5 shadow-sm space-y-2 hover:border-primary/50 transition"
+                >
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-xs font-bold text-primary">
+                        #{s.id.slice(0, 8).toUpperCase()}
+                      </span>
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                          s.source === "site"
+                            ? "bg-electric/20 text-primary"
+                            : "bg-secondary text-foreground"
+                        }`}
+                      >
+                        {s.source === "site" ? "Site / Delivery" : "Caixa PDV"}
+                      </span>
+                      {s.status === "pending" && (
+                        <span className="rounded-md bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-500">
+                          Aguardando Confirmação
+                        </span>
+                      )}
+                      {s.status === "confirmed" && (
+                        <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold uppercase text-emerald-500">
+                          Confirmado
+                        </span>
+                      )}
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {new Date(s.created_at).toLocaleTimeString("pt-BR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      {s.status === "pending" && (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            disabled={updatingOrderId === s.id}
+                            onClick={() => handleOrderStatus(s.id, "confirmed")}
+                            className="h-7 rounded-lg bg-emerald-500 px-2.5 text-[11px] font-extrabold text-black hover:bg-emerald-400"
+                          >
+                            <Check className="mr-1 h-3 w-3" /> Confirmar
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={updatingOrderId === s.id}
+                            onClick={() => handleOrderStatus(s.id, "cancelled")}
+                            className="h-7 rounded-lg border-destructive/50 px-2.5 text-[11px] font-bold text-destructive hover:bg-destructive/10"
+                          >
+                            <Ban className="mr-1 h-3 w-3" /> Cancelar
+                          </Button>
+                        </div>
+                      )}
+                      <div className="text-right">
+                        <span className="text-base font-extrabold text-primary">{brl(s.total)}</span>
+                        <span className="text-xs text-muted-foreground block">
+                          {s.payment_method}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {s.source === "site" && (
+                    <div className="rounded-lg bg-background/60 p-2 text-xs space-y-1">
+                      <p className="font-semibold text-foreground">
+                        Cliente: {s.customer_name || "Não informado"}{" "}
+                        {s.customer_phone ? `· ${s.customer_phone}` : ""}
+                      </p>
+                      <p className="text-muted-foreground flex items-center gap-1">
+                        {s.delivery_mode === "entrega" ? (
+                          <>
+                            <Bike className="h-3.5 w-3.5 text-primary" />
+                            <span>Entrega: {s.delivery_address}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Store className="h-3.5 w-3.5 text-primary" />
+                            <span>Retirada no balcão da adega</span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  )}
+
+                  {s.sale_items && s.sale_items.length > 0 && (
+                    <div className="border-t pt-2">
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-muted-foreground">
+                        {s.sale_items.map((item, idx) => (
+                          <li key={idx} className="flex justify-between gap-2 truncate">
+                            <span className="truncate">
+                              • {item.quantity}x {item.name}
+                            </span>
+                            <span className="font-semibold text-foreground shrink-0">
+                              {brl(item.unit_price * item.quantity)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

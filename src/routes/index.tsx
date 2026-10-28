@@ -1,6 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { UserCircle, Menu as MenuIcon, Search, Bike, Store, ArrowLeft, ChevronDown, ShoppingBag } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  UserCircle,
+  Menu as MenuIcon,
+  Search,
+  Bike,
+  Store,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ShoppingBag,
+  SlidersHorizontal,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DropdownMenu,
@@ -8,7 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   Beer,
   Wine,
@@ -29,12 +40,18 @@ import { Button } from "@/components/ui/button";
 import { ProductPhoto } from "@/components/product-photo";
 import { recommendations, validDelivery, type DeliveryInfo } from "@/lib/store-rules";
 import { submitStoreOrder } from "@/lib/store.functions";
-import { listProducts } from "@/lib/pdv.functions";
+import {
+  listProducts,
+  listShippingRates,
+  DEFAULT_SHIPPING_RATES,
+  type ShippingRate,
+} from "@/lib/pdv.functions";
 import {
   getSavedCart,
   saveCart,
   clearCart,
   getSavedCustomer,
+  saveCustomer,
   toDeliveryInfo,
   WHATSAPP_PHONE,
   WHATSAPP_DISPLAY,
@@ -53,6 +70,13 @@ const productsQueryOptions = queryOptions({
   queryFn: () => listProducts(),
   staleTime: 30000,
   refetchInterval: 60000,
+});
+
+const shippingRatesQueryOptions = queryOptions({
+  queryKey: ["shippingRates"],
+  queryFn: () => listShippingRates(),
+  staleTime: 15000,
+  refetchInterval: 30000,
 });
 
 export const Route = createFileRoute("/")({
@@ -94,6 +118,7 @@ const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curren
 function Index() {
   const navigate = useNavigate();
   const { data: products } = useSuspenseQuery(productsQueryOptions);
+  const { data: shippingRates = DEFAULT_SHIPPING_RATES } = useQuery(shippingRatesQueryOptions);
   const [cat, setCat] = useState<string | "Todos">("Todos");
   const [cart, setCart] = useState<Record<string, number>>(() => getSavedCart());
   const [open, setOpen] = useState(false);
@@ -119,7 +144,74 @@ function Index() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [authGateOpen, setAuthGateOpen] = useState(false);
+  const [authGateMode, setAuthGateMode] = useState<"choose" | "login" | "register">("choose");
+  const [openCartAfterAuth, setOpenCartAfterAuth] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+
+  // Estado da Região de Frete selecionada pelo cliente
+  const [selectedRegionName, setSelectedRegionName] = useState<string>(() => {
+    const saved = getSavedCustomer();
+    return saved.mode === "retirada" ? "retirada" : saved.regionName || "Vargem Grande";
+  });
+
+  const selectedRate: ShippingRate | null = useMemo(() => {
+    if (selectedRegionName === "retirada") return null;
+    return (
+      shippingRates.find(
+        (r) => r.name.toLowerCase() === selectedRegionName.toLowerCase(),
+      ) ??
+      shippingRates[0] ??
+      null
+    );
+  }, [shippingRates, selectedRegionName]);
+
+  const freightCost = selectedRate ? selectedRate.price : 0;
+
+  const selectRegion = (regionNameOrMode: string, rateObj?: ShippingRate) => {
+    setSelectedRegionName(regionNameOrMode);
+    if (regionNameOrMode === "retirada") {
+      saveCustomer({ mode: "retirada" });
+    } else {
+      saveCustomer({
+        mode: "entrega",
+        regionName: regionNameOrMode,
+        regionId: rateObj?.id ?? "",
+        neighborhood: regionNameOrMode,
+      });
+    }
+  };
+
+  // Controle de rolagem / arraste horizontal para as categorias do Cardápio
+  const catScrollRef = useRef<HTMLDivElement | null>(null);
+  const [catScrollPct, setCatScrollPct] = useState(0);
+  const isDraggingCat = useRef(false);
+  const dragStartX = useRef(0);
+  const dragStartScrollLeft = useRef(0);
+
+  const handleCatScroll = () => {
+    const el = catScrollRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    if (max <= 0) {
+      setCatScrollPct(0);
+      return;
+    }
+    setCatScrollPct(Math.round((el.scrollLeft / max) * 100));
+  };
+
+  const scrollCategoriesBy = (delta: number) => {
+    const el = catScrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: "smooth" });
+  };
+
+  const handleSliderChange = (pct: number) => {
+    setCatScrollPct(pct);
+    const el = catScrollRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    el.scrollLeft = (pct / 100) * max;
+  };
 
   useEffect(() => {
     // 1. Carrega sessão persistente do cliente (não desloga mais ao recarregar)
@@ -187,6 +279,8 @@ function Index() {
 
   const handleOpenCart = () => {
     if (!userEmail) {
+      setAuthGateMode("choose");
+      setOpenCartAfterAuth(true);
       setAuthGateOpen(true);
       return;
     }
@@ -201,18 +295,52 @@ function Index() {
     toast.success("Você saiu da conta.");
   };
 
+  // Suporte a rolagem automática caso venha de um link com #sobre ou #cardapio
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const checkHash = () => {
+      const h = window.location.hash.replace("#", "");
+      if (h === "sobre" || h === "cardapio") {
+        setTimeout(() => {
+          document.getElementById(h)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 100);
+      }
+    };
+    checkHash();
+    window.addEventListener("hashchange", checkHash);
+    return () => window.removeEventListener("hashchange", checkHash);
+  }, []);
+
   useEffect(() => {
     const onCartSync = () => setCart(getSavedCart());
+    const onProfileSync = () => {
+      const saved = getSavedCustomer();
+      setSelectedRegionName(
+        saved.mode === "retirada" ? "retirada" : saved.regionName || "Vargem Grande",
+      );
+    };
     window.addEventListener("cart-updated", onCartSync);
     window.addEventListener("storage", onCartSync);
+    window.addEventListener("customer-profile-updated", onProfileSync);
     return () => {
       window.removeEventListener("cart-updated", onCartSync);
       window.removeEventListener("storage", onCartSync);
+      window.removeEventListener("customer-profile-updated", onProfileSync);
     };
   }, []);
+
+  const scrollToSection = (sectionId: string) => {
+    setTimeout(() => {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 60);
+  };
+
   const pickCat = (c: string) => {
     setCat(c);
-    document.getElementById("cardapio")?.scrollIntoView({ behavior: "smooth" });
+    scrollToSection("cardapio");
   };
   const q = search.trim().toLowerCase();
   const list = products.filter(
@@ -225,6 +353,7 @@ function Index() {
     [cart, products],
   );
   const total = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const totalWithFreight = total + (items.length > 0 ? freightCost : 0);
   const count = items.reduce((s, i) => s + i.qty, 0);
 
   const change = (id: string, d: number) => {
@@ -268,10 +397,17 @@ function Index() {
     setPending(true);
     const popup = viaWhatsApp ? window.open("about:blank", "_blank") : null;
     try {
+      const orderItems = items.map((i) => ({ productId: i.id, quantity: i.qty }));
+      const isUuid =
+        selectedRate?.id &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selectedRate.id);
+      if (activeDelivery.mode === "entrega" && selectedRate && selectedRate.price > 0 && isUuid) {
+        orderItems.push({ productId: selectedRate.id, quantity: 1 });
+      }
       const order = await submitOrder({
         data: {
           requestKey: key,
-          items: items.map((i) => ({ productId: i.id, quantity: i.qty })),
+          items: orderItems,
           paymentMethod: payment,
           delivery: activeDelivery,
         },
@@ -282,9 +418,12 @@ function Index() {
           items
             .map((i) => `${i.qty}x ${i.name} (${i.description}) - ${brl(i.price * i.qty)}`)
             .join("\n") +
+          (activeDelivery.mode === "entrega" && selectedRate
+            ? `\nFrete (${selectedRate.name}): ${brl(selectedRate.price)}`
+            : "") +
           `\n\nTotal: ${brl(order.total)}\nPagamento: ${payment}\n` +
           (activeDelivery.mode === "entrega"
-            ? `Entrega: ${activeDelivery.address}\n`
+            ? `Entrega (${selectedRate?.name ?? "Região"}): ${activeDelivery.address}\n`
             : "Retirada na loja\n") +
           `Cliente: ${activeDelivery.name} · ${activeDelivery.phone}`;
         const url = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`;
@@ -361,7 +500,11 @@ function Index() {
       ) : (
         <button
           type="button"
-          onClick={() => setAuthGateOpen(true)}
+          onClick={() => {
+            setAuthGateMode("choose");
+            setOpenCartAfterAuth(false);
+            setAuthGateOpen(true);
+          }}
           className="flex items-center gap-2 rounded-full border border-border/70 bg-card/80 px-3 py-1.5 text-xs font-semibold transition hover:border-primary/70 hover:text-primary sm:text-sm"
         >
           <div className="hidden text-right leading-tight md:block">
@@ -393,42 +536,71 @@ function Index() {
         >
           <MenuIcon className="h-5 w-5" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem asChild>
-            <a href="#cardapio" className="cursor-pointer">
-              Cardápio
-            </a>
+        <DropdownMenuContent
+          align="end"
+          className="w-52"
+          onCloseAutoFocus={(e) => e.preventDefault()}
+        >
+          <DropdownMenuItem
+            onSelect={() => scrollToSection("cardapio")}
+            className="cursor-pointer font-medium"
+          >
+            Cardápio
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <a href="#sobre" className="cursor-pointer">
-              Sobre nós
-            </a>
+          <DropdownMenuItem
+            onSelect={() => scrollToSection("sobre")}
+            className="cursor-pointer font-medium"
+          >
+            Sobre nós
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleOpenCart} className="cursor-pointer">
+          <DropdownMenuItem
+            onSelect={() => setTimeout(() => handleOpenCart(), 60)}
+            className="cursor-pointer font-medium"
+          >
             Meu carrinho
           </DropdownMenuItem>
           {userEmail ? (
             <>
               <DropdownMenuItem
-                onClick={() => setAccountModalOpen(true)}
+                onSelect={() => setTimeout(() => setAccountModalOpen(true), 60)}
                 className="cursor-pointer font-semibold text-primary"
               >
-                Minha conta
+                Minha conta (Cadastro)
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={handleSignOut}
+                onSelect={() => handleSignOut()}
                 className="cursor-pointer font-semibold text-destructive"
               >
                 Sair da conta
               </DropdownMenuItem>
             </>
           ) : (
-            <DropdownMenuItem
-              onClick={() => setAuthGateOpen(true)}
-              className="cursor-pointer font-semibold text-primary"
-            >
-              Entrar ou cadastrar
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setTimeout(() => {
+                    setAuthGateMode("login");
+                    setOpenCartAfterAuth(false);
+                    setAuthGateOpen(true);
+                  }, 60);
+                }}
+                className="cursor-pointer font-semibold text-foreground"
+              >
+                Entrar na conta
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setTimeout(() => {
+                    setAuthGateMode("register");
+                    setOpenCartAfterAuth(false);
+                    setAuthGateOpen(true);
+                  }, 60);
+                }}
+                className="cursor-pointer font-semibold text-primary"
+              >
+                Cadastrar-se
+              </DropdownMenuItem>
+            </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -449,17 +621,44 @@ function Index() {
               <span className="sm:hidden">Menu</span>
               <ChevronDown className="h-4 w-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-52">
+            <DropdownMenuContent
+              align="start"
+              className="w-56"
+              onCloseAutoFocus={(e) => e.preventDefault()}
+            >
               {chips.map((c) => (
                 <DropdownMenuItem
                   key={c.name}
-                  onClick={() => pickCat(c.name)}
+                  onSelect={() => pickCat(c.name)}
                   className="flex cursor-pointer items-center justify-between font-medium"
                 >
                   <span>{c.name}</span>
                   {cat === c.name && <span className="h-2 w-2 rounded-full bg-electric" />}
                 </DropdownMenuItem>
               ))}
+              <div className="my-1 border-t border-border/60" />
+              <DropdownMenuItem
+                onSelect={() => scrollToSection("sobre")}
+                className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-primary"
+              >
+                Sobre nós & Contato
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setTimeout(() => {
+                    if (userEmail) {
+                      setAccountModalOpen(true);
+                    } else {
+                      setAuthGateMode("register");
+                      setOpenCartAfterAuth(false);
+                      setAuthGateOpen(true);
+                    }
+                  }, 60);
+                }}
+                className="cursor-pointer text-xs font-semibold text-primary"
+              >
+                {userEmail ? "Minha Conta / Cadastro" : "Cadastrar / Entrar"}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -470,7 +669,7 @@ function Index() {
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                document.getElementById("cardapio")?.scrollIntoView({ behavior: "smooth" });
+                scrollToSection("cardapio");
               }}
               placeholder="Busque por um item na loja..."
               className="w-full bg-transparent text-xs outline-none sm:text-sm"
@@ -527,6 +726,81 @@ function Index() {
         </div>
       </section>
 
+      {/* Seção de Custo de Frete por Região na Página Principal */}
+      <section className="mx-auto max-w-6xl px-5 pb-10">
+        <div className="rounded-2xl border border-border/80 bg-card/90 p-4 shadow-sm backdrop-blur-md sm:p-5">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-electric/15 text-primary">
+                <Bike className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-foreground sm:text-base">
+                  Taxas de Entrega por Região
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Selecione sua região abaixo para calcular o frete automaticamente no pedido:
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {shippingRates.map((rate) => {
+                const isSelected =
+                  selectedRegionName !== "retirada" &&
+                  selectedRate?.name.toLowerCase() === rate.name.toLowerCase();
+                return (
+                  <button
+                    key={rate.id}
+                    type="button"
+                    onClick={() => selectRegion(rate.name, rate)}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition duration-200 ${
+                      isSelected
+                        ? "border-primary bg-electric text-primary-foreground shadow-sm"
+                        : "border-border/80 bg-background/70 text-foreground hover:border-primary/70"
+                    }`}
+                  >
+                    <MapPin className="h-3.5 w-3.5 shrink-0" />
+                    <span>{rate.name}</span>
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[11px] font-extrabold ${
+                        isSelected
+                          ? "bg-black/20 text-primary-foreground"
+                          : "bg-primary/15 text-primary"
+                      }`}
+                    >
+                      {brl(rate.price)}
+                    </span>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => selectRegion("retirada")}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition duration-200 ${
+                  selectedRegionName === "retirada"
+                    ? "border-primary bg-electric text-primary-foreground shadow-sm"
+                    : "border-border/80 bg-background/70 text-foreground hover:border-primary/70"
+                }`}
+              >
+                <Store className="h-3.5 w-3.5 shrink-0" />
+                <span>Retirada</span>
+                <span
+                  className={`rounded-md px-1.5 py-0.5 text-[11px] font-extrabold ${
+                    selectedRegionName === "retirada"
+                      ? "bg-black/20 text-primary-foreground"
+                      : "bg-emerald-500/15 text-emerald-400"
+                  }`}
+                >
+                  Grátis
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="cardapio" className="mx-auto max-w-6xl scroll-mt-24 px-5 pb-24">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <h2 className="text-2xl font-extrabold md:text-3xl">Cardápio</h2>
@@ -535,21 +809,86 @@ function Index() {
           </span>
         </div>
 
-        <div className="no-scrollbar mt-6 flex gap-3 overflow-x-auto pb-2">
-          {chips.map(({ name, icon: Icon }) => (
-            <Button
-              variant="ghost"
-              key={name}
-              onClick={() => setCat(name)}
-              className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition duration-200 ${
-                cat === name
-                  ? "border-primary bg-electric text-primary-foreground shadow-sm"
-                  : "border-border/80 bg-card/90 hover:border-primary/70"
-              }`}
+        {/* Barra de Categorias com Setas e Barra de Arraste (Slider) */}
+        <div className="mt-6 space-y-2.5">
+          <div className="relative flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => scrollCategoriesBy(-260)}
+              aria-label="Rolar categorias para a esquerda"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border/80 bg-card/90 text-foreground shadow-sm transition hover:border-primary hover:text-primary"
             >
-              <Icon className="h-4 w-4" /> {name}
-            </Button>
-          ))}
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+
+            <div
+              ref={catScrollRef}
+              onScroll={handleCatScroll}
+              onMouseDown={(e) => {
+                const el = catScrollRef.current;
+                if (!el) return;
+                isDraggingCat.current = true;
+                dragStartX.current = e.pageX - el.offsetLeft;
+                dragStartScrollLeft.current = el.scrollLeft;
+              }}
+              onMouseLeave={() => {
+                isDraggingCat.current = false;
+              }}
+              onMouseUp={() => {
+                isDraggingCat.current = false;
+              }}
+              onMouseMove={(e) => {
+                if (!isDraggingCat.current) return;
+                const el = catScrollRef.current;
+                if (!el) return;
+                e.preventDefault();
+                const x = e.pageX - el.offsetLeft;
+                const walk = (x - dragStartX.current) * 1.5;
+                el.scrollLeft = dragStartScrollLeft.current - walk;
+              }}
+              className="no-scrollbar flex flex-1 cursor-grab select-none gap-2.5 overflow-x-auto py-1 active:cursor-grabbing"
+            >
+              {chips.map(({ name, icon: Icon }) => (
+                <Button
+                  variant="ghost"
+                  key={name}
+                  onClick={() => setCat(name)}
+                  className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition duration-200 ${
+                    cat === name
+                      ? "border-primary bg-electric text-primary-foreground shadow-sm"
+                      : "border-border/80 bg-card/90 hover:border-primary/70"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" /> {name}
+                </Button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollCategoriesBy(260)}
+              aria-label="Rolar categorias para a direita"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border/80 bg-card/90 text-foreground shadow-sm transition hover:border-primary hover:text-primary"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Elemento de Arraste (Slider Horizontal) para navegar por todas as categorias */}
+          <div className="flex items-center gap-3 px-1">
+            <span className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+              <SlidersHorizontal className="h-3 w-3 text-primary" /> Arraste para ver mais categorias:
+            </span>
+            <input
+              type="range"
+              aria-label="Arrastar lista de categorias"
+              min={0}
+              max={100}
+              value={catScrollPct}
+              onChange={(e) => handleSliderChange(Number(e.target.value))}
+              className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-secondary accent-primary"
+            />
+          </div>
         </div>
 
         <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
@@ -803,9 +1142,46 @@ function Index() {
               )}
             </div>
             <div className="space-y-3 border-t pt-4">
+              {/* Seletor de Região / Frete no Carrinho */}
+              <div className="rounded-xl border border-border/70 bg-background/60 p-3 space-y-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Região de Entrega (Frete)
+                </label>
+                <select
+                  value={selectedRegionName}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const found = shippingRates.find(
+                      (r) => r.name.toLowerCase() === val.toLowerCase(),
+                    );
+                    selectRegion(val, found);
+                  }}
+                  className="h-9 w-full rounded-lg border border-border bg-card px-2.5 text-xs font-bold text-foreground outline-none focus:border-primary"
+                >
+                  {shippingRates.map((rate) => (
+                    <option key={rate.id} value={rate.name}>
+                      🛵 {rate.name} — {brl(rate.price)}
+                    </option>
+                  ))}
+                  <option value="retirada">🏪 Retirada na Loja — Grátis</option>
+                </select>
+                <div className="flex justify-between text-xs text-muted-foreground pt-1">
+                  <span>Subtotal dos itens:</span>
+                  <span>{brl(total)}</span>
+                </div>
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>
+                    Frete ({selectedRegionName === "retirada" ? "Retirada" : selectedRate?.name}):
+                  </span>
+                  <span className="font-bold text-primary">
+                    {selectedRegionName === "retirada" ? "Grátis" : brl(freightCost)}
+                  </span>
+                </div>
+              </div>
+
               <div className="flex justify-between text-lg font-bold">
                 <span>Total</span>
-                <span className="text-primary">{brl(total)}</span>
+                <span className="text-primary">{brl(totalWithFreight)}</span>
               </div>
               <Button
                 disabled={!items.length || pending}
@@ -836,10 +1212,13 @@ function Index() {
       {/* Modal de Autenticação antes de abrir o carrinho */}
       <AuthGateModal
         open={authGateOpen}
+        initialMode={authGateMode}
         onClose={() => setAuthGateOpen(false)}
         onSuccess={() => {
           setAuthGateOpen(false);
-          setOpen(true);
+          if (openCartAfterAuth) {
+            setOpen(true);
+          }
         }}
       />
 

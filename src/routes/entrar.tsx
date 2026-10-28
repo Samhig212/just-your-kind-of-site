@@ -30,7 +30,12 @@ import { ProductPhoto } from "@/components/product-photo";
 import { AgeGateModal } from "@/components/age-gate-modal";
 import { AccountModal } from "@/components/account-modal";
 import { FloatingSocialButtons } from "@/components/floating-social-buttons";
-import { listProducts } from "@/lib/pdv.functions";
+import {
+  listProducts,
+  listShippingRates,
+  DEFAULT_SHIPPING_RATES,
+  type ShippingRate,
+} from "@/lib/pdv.functions";
 import { submitStoreOrder } from "@/lib/store.functions";
 import { validDelivery } from "@/lib/store-rules";
 import {
@@ -56,6 +61,13 @@ const productsQueryOptions = queryOptions({
   queryFn: () => listProducts(),
   staleTime: 30000,
   refetchInterval: 60000,
+});
+
+const shippingRatesQueryOptions = queryOptions({
+  queryKey: ["shippingRates"],
+  queryFn: () => listShippingRates(),
+  staleTime: 15000,
+  refetchInterval: 30000,
 });
 
 export const Route = createFileRoute("/entrar")({
@@ -124,6 +136,7 @@ function GoogleIcon() {
 function EntrarPage() {
   const navigate = useNavigate();
   const { data: products = [] } = useQuery(productsQueryOptions);
+  const { data: shippingRates = DEFAULT_SHIPPING_RATES } = useQuery(shippingRatesQueryOptions);
   const submitOrderFn = useServerFn(submitStoreOrder);
 
   // Cart & Customer state
@@ -274,8 +287,21 @@ function EntrarPage() {
     [cart, products],
   );
 
+  const selectedRate: ShippingRate | null = useMemo(() => {
+    if (profile.mode === "retirada") return null;
+    const regionTarget = (profile.regionName || profile.neighborhood || "Vargem Grande")
+      .trim()
+      .toLowerCase();
+    return (
+      shippingRates.find((r) => r.name.toLowerCase() === regionTarget) ??
+      shippingRates.find((r) => regionTarget.includes(r.name.toLowerCase())) ??
+      shippingRates[0] ??
+      null
+    );
+  }, [profile.mode, profile.regionName, profile.neighborhood, shippingRates]);
+
   const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.qty, 0);
-  const deliveryFee = profile.mode === "entrega" ? 0 : 0; // Entrega grátis na adega
+  const deliveryFee = profile.mode === "entrega" ? (selectedRate?.price ?? 0) : 0;
   const orderTotal = subtotal + deliveryFee;
 
   // Search CEP via ViaCEP
@@ -423,10 +449,18 @@ function EntrarPage() {
         finalPayment = `Dinheiro (Troco para ${profile.changeFor})` as PaymentMethod;
       }
 
+      const orderItems = cartItems.map((i) => ({ productId: i.id, quantity: i.qty }));
+      const isUuid =
+        selectedRate?.id &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selectedRate.id);
+      if (profile.mode === "entrega" && selectedRate && selectedRate.price > 0 && isUuid) {
+        orderItems.push({ productId: selectedRate.id, quantity: 1 });
+      }
+
       const order = await submitOrderFn({
         data: {
           requestKey: key,
-          items: cartItems.map((i) => ({ productId: i.id, quantity: i.qty })),
+          items: orderItems,
           paymentMethod: profile.paymentMethod,
           delivery,
         },
@@ -441,6 +475,9 @@ function EntrarPage() {
           ...cartItems.map(
             (i) => `• ${i.qty}x ${i.name} (${i.description}) - ${brl(i.price * i.qty)}`,
           ),
+          ...(profile.mode === "entrega" && selectedRate
+            ? [`• Frete (${selectedRate.name}): ${brl(selectedRate.price)}`]
+            : []),
           ``,
           `💰 *Total:* ${brl(order.total)}`,
           `💳 *Pagamento:* ${profile.paymentMethod}${
@@ -450,7 +487,7 @@ function EntrarPage() {
           }`,
           ``,
           profile.mode === "entrega"
-            ? `🛵 *Entrega:* ${delivery.address}`
+            ? `🛵 *Entrega (${selectedRate?.name ?? "Região"}):* ${delivery.address}`
             : `🏪 *Retirada:* Na loja física da adega`,
           `👤 *Cliente:* ${delivery.name} · ${profile.phone}`,
         ];
@@ -687,7 +724,7 @@ function EntrarPage() {
                 <span className="flex items-center gap-2 text-sm font-bold">
                   <ShoppingBag className="h-4 w-4 text-primary" /> Carrinho ({cartItems.length})
                 </span>
-                <span className="font-bold text-primary">{brl(subtotal)}</span>
+                <span className="font-bold text-primary">{brl(orderTotal)}</span>
               </div>
               <ul className="mt-3 max-h-48 space-y-2 overflow-y-auto text-xs text-muted-foreground">
                 {cartItems.map((item) => (
@@ -700,6 +737,12 @@ function EntrarPage() {
                     </span>
                   </li>
                 ))}
+                {profile.mode === "entrega" && selectedRate && (
+                  <li className="flex justify-between gap-2 border-t border-border/50 pt-2 text-primary font-semibold">
+                    <span className="truncate">🛵 Frete ({selectedRate.name})</span>
+                    <span>{brl(deliveryFee)}</span>
+                  </li>
+                )}
               </ul>
             </div>
           )}
@@ -1078,7 +1121,53 @@ function EntrarPage() {
 
               {/* Form conditional on mode */}
               {profile.mode === "entrega" ? (
-                <div className="mt-6 space-y-3 rounded-2xl border bg-background/50 p-5">
+                <div className="mt-6 space-y-4 rounded-2xl border bg-background/50 p-5">
+                  {/* Seletor de Região de Frete */}
+                  <div className="rounded-xl border border-primary/25 bg-card/80 p-3.5">
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                      <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-primary">
+                        <Bike className="h-4 w-4" /> Selecione a Região de Entrega (Frete) *
+                      </span>
+                      {selectedRate && (
+                        <span className="rounded-full bg-electric/15 px-2.5 py-0.5 text-xs font-extrabold text-primary">
+                          Taxa: {brl(selectedRate.price)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {shippingRates.map((rate) => {
+                        const isSelected = selectedRate?.id === rate.id;
+                        return (
+                          <button
+                            key={rate.id}
+                            type="button"
+                            onClick={() =>
+                              updateProfile({
+                                regionId: rate.id,
+                                regionName: rate.name,
+                                neighborhood: profile.neighborhood || rate.name,
+                              })
+                            }
+                            className={`flex flex-col items-start justify-between rounded-xl border p-2.5 text-left transition ${
+                              isSelected
+                                ? "border-primary bg-electric text-primary-foreground shadow-sm"
+                                : "border-border/70 bg-background hover:border-primary/60 text-foreground"
+                            }`}
+                          >
+                            <span className="text-xs font-bold leading-tight">{rate.name}</span>
+                            <span
+                              className={`mt-1 text-sm font-black ${
+                                isSelected ? "text-primary-foreground" : "text-primary"
+                              }`}
+                            >
+                              {brl(rate.price)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <h4 className="flex items-center gap-2 text-sm font-bold text-foreground">
                       <MapPin className="h-4 w-4 text-primary" /> Endereço de Entrega
@@ -1524,7 +1613,11 @@ function EntrarPage() {
                     <div className="mt-1 flex justify-between text-sm text-muted-foreground">
                       <span>Taxa de entrega</span>
                       <span className="font-semibold text-primary">
-                        {profile.mode === "entrega" ? "Grátis" : "Grátis"}
+                        {profile.mode === "entrega"
+                          ? selectedRate
+                            ? `${selectedRate.name} · ${brl(deliveryFee)}`
+                            : brl(deliveryFee)
+                          : "Grátis (Retirada)"}
                       </span>
                     </div>
                     <div className="mt-3 flex justify-between border-t pt-3 text-xl font-extrabold text-foreground">

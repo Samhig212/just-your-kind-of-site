@@ -27,6 +27,8 @@ export type CustomerProfile = {
   phone: string;
   email: string;
   mode: "entrega" | "retirada";
+  regionId: string;
+  regionName: string;
   cep: string;
   street: string;
   number: string;
@@ -44,6 +46,8 @@ const DEFAULT_PROFILE: CustomerProfile = {
   phone: "",
   email: "",
   mode: "entrega",
+  regionId: "",
+  regionName: "Vargem Grande",
   cep: "",
   street: "",
   number: "",
@@ -107,6 +111,7 @@ export function saveCustomer(profile: Partial<CustomerProfile>): void {
     const current = getSavedCustomer();
     const updated = { ...current, ...profile };
     localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new Event("customer-profile-updated"));
   } catch {
     // Ignore
   }

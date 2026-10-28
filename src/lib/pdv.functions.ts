@@ -29,6 +29,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
     .from("products")
     .select("id, name, description, price, category, sort_order, image_path, stock_quantity")
     .eq("active", true)
+    .neq("category", "__FRETE__")
     .order("sort_order");
   if (error) throw new Error("Não foi possível carregar os produtos.");
   const { productImageUrls } = await import("./store.server");
@@ -38,6 +39,107 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   }));
   return productImageUrls(mapped as ProductRow[]);
 });
+
+export type ShippingRate = {
+  id: string;
+  name: string;
+  price: number;
+  sort_order: number;
+};
+
+export const DEFAULT_SHIPPING_RATES: ShippingRate[] = [
+  { id: "default-vargem-grande", name: "Vargem Grande", price: 5.0, sort_order: 1001 },
+  { id: "default-silveira", name: "Silveira", price: 6.0, sort_order: 1002 },
+  { id: "default-colonia", name: "Colônia", price: 7.0, sort_order: 1003 },
+  { id: "default-parelheiros", name: "Parelheiros", price: 10.0, sort_order: 1004 },
+];
+
+// ---- Public: shipping rates by region ----
+export const listShippingRates = createServerFn({ method: "GET" }).handler(async () => {
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
+  const supabasePublic = createClient<Database>(process.env["SUPABASE_URL"]!, key, {
+    auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
+    global: {
+      fetch: (input, init) => {
+        const h = new Headers(init?.headers);
+        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`)
+          h.delete("Authorization");
+        h.set("apikey", key);
+        return fetch(input, { ...init, headers: h });
+      },
+    },
+  });
+  const { data, error } = await supabasePublic
+    .from("products")
+    .select("id, name, price, sort_order")
+    .eq("active", true)
+    .eq("category", "__FRETE__")
+    .order("sort_order");
+  if (error || !data || data.length === 0) {
+    return DEFAULT_SHIPPING_RATES;
+  }
+  return data.map((r) => ({
+    id: r.id,
+    name: r.name,
+    price: Number(r.price),
+    sort_order: r.sort_order,
+  }));
+});
+
+export const saveShippingRates = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { rates: { id?: string; name: string; price: number; sort_order?: number }[] }) =>
+    z
+      .object({
+        rates: z.array(
+          z.object({
+            id: z.string().optional(),
+            name: z.string().trim().min(1).max(120),
+            price: z.number().finite().min(0).max(1000),
+            sort_order: z.number().int().optional(),
+          }),
+        ),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const supabase = await assertAdmin(context);
+    for (let i = 0; i < data.rates.length; i++) {
+      const rate = data.rates[i]!;
+      const payload = {
+        name: rate.name.trim(),
+        description: `Taxa de entrega - ${rate.name.trim()}`,
+        price: rate.price,
+        category: "__FRETE__",
+        active: true,
+        sort_order: rate.sort_order ?? 1001 + i,
+        stock_quantity: 99999,
+      };
+      const isUuid = rate.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rate.id);
+      if (isUuid) {
+        const { error } = await supabase.from("products").update(payload).eq("id", rate.id!);
+        if (error) throw new Error(`Não foi possível atualizar o frete de ${rate.name}.`);
+      } else {
+        const { error } = await supabase.from("products").insert(payload);
+        if (error) throw new Error(`Não foi possível criar o frete de ${rate.name}.`);
+      }
+    }
+    return { ok: true };
+  });
+
+export const deleteShippingRate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const supabase = await assertAdmin(context);
+    const { error } = await supabase
+      .from("products")
+      .delete()
+      .eq("id", data.id)
+      .eq("category", "__FRETE__");
+    if (error) throw new Error("Não foi possível remover a região de frete.");
+    return { ok: true };
+  });
 
 // ---- Admin helpers ----
 async function assertAdmin(context: { supabase: SupabaseClient<Database>; userId: string }) {
@@ -53,8 +155,16 @@ export const listAllProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabase = await assertAdmin(context);
-    await supabase.from("products").update({ stock_quantity: 100 }).is("stock_quantity", null);
-    const { data, error } = await supabase.from("products").select("*").order("sort_order");
+    await supabase
+      .from("products")
+      .update({ stock_quantity: 100 })
+      .is("stock_quantity", null)
+      .neq("category", "__FRETE__");
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .neq("category", "__FRETE__")
+      .order("sort_order");
     if (error) throw new Error("Não foi possível carregar os produtos.");
     const { productImageUrls } = await import("./store.server");
     return productImageUrls(data ?? []);
@@ -165,15 +275,19 @@ export const listTodaySales = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabase = await assertAdmin(context);
-    // Start of day in São Paulo (UTC-3)
-    const saoPaulo = new Date(Date.now() - 3 * 3600_000);
-    const startUtc = new Date(saoPaulo.toISOString().slice(0, 10) + "T00:00:00Z");
-    const startIso = new Date(startUtc.getTime() + 3 * 3600_000).toISOString();
+    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+      new Date(),
+    );
+    const startIso = new Date(`${todayStr}T00:00:00-03:00`).toISOString();
+    const endIso = new Date(
+      new Date(`${todayStr}T00:00:00-03:00`).getTime() + 86400000,
+    ).toISOString();
     const { data, error } = await supabase
       .from("sales")
-      .select("id, total, payment_method, created_at")
+      .select("id, total, payment_method, source, status, created_at, customer_name, delivery_mode")
       .gte("created_at", startIso)
-      .eq("status", "confirmed")
+      .lt("created_at", endIso)
+      .neq("status", "cancelled")
       .order("created_at", { ascending: false });
     if (error) throw new Error("Não foi possível carregar as vendas de hoje.");
     return data ?? [];
@@ -227,6 +341,7 @@ export const resetAllStockTo100 = createServerFn({ method: "POST" })
     const { error } = await supabase
       .from("products")
       .update({ stock_quantity: 100 })
+      .neq("category", "__FRETE__")
       .neq("id", "00000000-0000-0000-0000-000000000000");
     if (error) throw new Error("Não foi possível redefinir o estoque.");
     return { ok: true };
@@ -234,28 +349,64 @@ export const resetAllStockTo100 = createServerFn({ method: "POST" })
 
 export const listSalesAgenda = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input?: { date?: string }) => input ?? {})
+  .inputValidator((input?: { date?: string; year?: number }) => input ?? {})
   .handler(async ({ data, context }) => {
     const supabase = await assertAdmin(context);
-    const targetDate =
-      data?.date ||
-      new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+      new Date(),
+    );
+    const targetDate = data?.date || todayStr;
+    const targetYear = data?.year || Number(targetDate.slice(0, 4)) || new Date().getFullYear();
 
     const startIso = new Date(`${targetDate}T00:00:00-03:00`).toISOString();
     const endIso = new Date(new Date(`${targetDate}T00:00:00-03:00`).getTime() + 86400000).toISOString();
 
-    const { data: sales, error } = await supabase
-      .from("sales")
-      .select(
-        "id, total, payment_method, source, status, created_at, customer_name, customer_phone, delivery_mode, delivery_address, sale_items(product_id, name, quantity, unit_price)"
-      )
-      .gte("created_at", startIso)
-      .lt("created_at", endIso)
-      .order("created_at", { ascending: false });
+    const yearStartIso = new Date(`${targetYear}-01-01T00:00:00-03:00`).toISOString();
+    const yearEndIso = new Date(`${targetYear + 1}-01-01T00:00:00-03:00`).toISOString();
 
-    if (error) throw new Error("Não foi possível carregar as vendas da agenda.");
+    const [dayRes, yearRes] = await Promise.all([
+      supabase
+        .from("sales")
+        .select(
+          "id, total, payment_method, source, status, created_at, customer_name, customer_phone, delivery_mode, delivery_address, sale_items(product_id, name, quantity, unit_price)",
+        )
+        .gte("created_at", startIso)
+        .lt("created_at", endIso)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("sales")
+        .select("id, total, status, source, created_at")
+        .gte("created_at", yearStartIso)
+        .lt("created_at", yearEndIso)
+        .neq("status", "cancelled")
+        .order("created_at", { ascending: false })
+        .limit(5000),
+    ]);
+
+    if (dayRes.error) throw new Error("Não foi possível carregar as vendas da agenda.");
+
+    const byDate: Record<string, { count: number; total: number }> = {};
+    const byMonth: Record<string, { count: number; total: number }> = {};
+    const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+
+    for (const s of yearRes.data ?? []) {
+      const dStr = fmt.format(new Date(s.created_at));
+      const mStr = dStr.slice(0, 7); // YYYY-MM
+      const val = Number(s.total) || 0;
+      const prevD = byDate[dStr] ?? { count: 0, total: 0 };
+      byDate[dStr] = { count: prevD.count + 1, total: prevD.total + val };
+
+      const prevM = byMonth[mStr] ?? { count: 0, total: 0 };
+      byMonth[mStr] = { count: prevM.count + 1, total: prevM.total + val };
+    }
+
     return {
       date: targetDate,
-      sales: sales ?? [],
+      year: targetYear,
+      sales: dayRes.data ?? [],
+      yearSummary: {
+        byDate,
+        byMonth,
+      },
     };
   });

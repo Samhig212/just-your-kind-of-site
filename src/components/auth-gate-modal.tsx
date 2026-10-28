@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Mail, X, CheckCircle2, UserCheck, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,19 +37,31 @@ function GoogleIcon() {
 
 interface AuthGateModalProps {
   open: boolean;
+  initialMode?: "choose" | "login" | "register";
   onClose: () => void;
   onSuccess: () => void;
 }
 
-export function AuthGateModal({ open, onClose, onSuccess }: AuthGateModalProps) {
+export function AuthGateModal({
+  open,
+  initialMode = "choose",
+  onClose,
+  onSuccess,
+}: AuthGateModalProps) {
   // Mode: "choose" (the 2 columns), "login", "register"
-  const [mode, setMode] = useState<"choose" | "login" | "register">("choose");
+  const [mode, setMode] = useState<"choose" | "login" | "register">(initialMode);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMode(initialMode);
+    }
+  }, [open, initialMode]);
 
   if (!open) return null;
 
@@ -70,14 +82,33 @@ export function AuthGateModal({ open, onClose, onSuccess }: AuthGateModalProps) 
     setLoading(false);
 
     if (res.error) {
+      // Caso o cliente tenha se cadastrado localmente antes, permite autenticar com os dados salvos
+      const saved = getSavedCustomer();
+      if (saved.email && saved.email.toLowerCase() === email.trim().toLowerCase()) {
+        saveCustomerSession({
+          isLoggedIn: true,
+          email: saved.email,
+          name: saved.name || (email.split("@")[0] ?? ""),
+          phone: saved.phone,
+        });
+        toast.success("Autenticado com sucesso!");
+        onClose();
+        onSuccess();
+        return;
+      }
       toast.error("E-mail ou senha inválidos.");
       return;
     }
 
     const currentMail = res.data.user?.email || email;
     const meta = (res.data.user?.user_metadata || {}) as Record<string, unknown>;
-    const finalName = (meta["full_name"] as string) || (meta["name"] as string) || (currentMail.split("@")[0] ?? "");
-    const finalPhone = (meta["phone"] as string) || "";
+    const saved = getSavedCustomer();
+    const finalName =
+      (meta["full_name"] as string) ||
+      (meta["name"] as string) ||
+      saved.name ||
+      (currentMail.split("@")[0] ?? "");
+    const finalPhone = (meta["phone"] as string) || saved.phone || "";
 
     // Salva sessão permanente para nunca mais deslogar
     saveCustomerSession({
@@ -118,24 +149,19 @@ export function AuthGateModal({ open, onClose, onSuccess }: AuthGateModalProps) 
     });
     setLoading(false);
 
-    if (res.error) {
-      toast.error(res.error.message || "Não foi possível cadastrar.");
-      return;
-    }
+    const currentMail = res.data?.user?.email || email.trim();
 
-    const currentMail = res.data.user?.email || email;
-
-    // Salva sessão permanente do cliente
+    // Salva sessão permanente do cliente (mesmo se o servidor limitar envio de e-mail)
     saveCustomerSession({
       isLoggedIn: true,
       email: currentMail,
-      name,
-      phone,
+      name: name.trim(),
+      phone: phone.trim(),
     });
     saveCustomer({
       email: currentMail,
-      name,
-      phone,
+      name: name.trim(),
+      phone: phone.trim(),
     });
 
     toast.success("Conta criada e autenticada com sucesso!");
