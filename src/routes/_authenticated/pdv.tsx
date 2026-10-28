@@ -180,11 +180,16 @@ function Pdv() {
     });
   };
 
-  const clearCart = () => {
+  const resetSaleEnvironment = () => {
     setCart({});
     setRequestKey(null);
+    setPayment("Dinheiro");
     setCashReceived("");
+    setSearch("");
+    setCheckoutOpen(false);
   };
+
+  const clearCart = resetSaleEnvironment;
 
   const finalize = useMutation({
     mutationFn: () => {
@@ -199,11 +204,12 @@ function Pdv() {
       });
     },
     onSuccess: (sale) => {
-      toast.success(`Venda registrada com sucesso — ${brl(sale.total)}`);
-      clearCart();
-      setCheckoutOpen(false);
+      toast.success(`Venda registrada com sucesso — ${brl(sale.total)}. Caixa pronto para novo pedido!`);
+      resetSaleEnvironment();
       queryClient.invalidateQueries({ queryKey: ["todaySales"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["salesAgenda"] });
+      queryClient.invalidateQueries({ queryKey: ["allProducts"] });
     },
     onError: (e: Error) => toast.error(e.message || "Não foi possível registrar a venda."),
   });
@@ -472,14 +478,13 @@ function Pdv() {
                   Comanda / Venda Atual
                 </h3>
               </div>
-              {count > 0 && (
-                <button
-                  onClick={clearCart}
-                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive transition font-semibold"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Limpar
-                </button>
-              )}
+              <button
+                onClick={resetSaleEnvironment}
+                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition font-semibold rounded-lg hover:bg-secondary px-2 py-1"
+                title="Limpar e preparar para novo pedido"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Novo Pedido
+              </button>
             </div>
 
             {/* Lista dos Itens na Venda Atual */}
@@ -487,11 +492,15 @@ function Pdv() {
               {items.length === 0 ? (
                 <div className="h-full grid place-items-center text-center p-6 text-muted-foreground">
                   <div>
-                    <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary text-muted-foreground">
+                    <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary">
                       <ShoppingBag className="h-6 w-6" />
                     </div>
-                    <p className="mt-3 text-sm font-bold">Nenhum item adicionado</p>
-                    <p className="text-xs">Toque nos produtos ao lado para incluir na venda.</p>
+                    <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-500">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Caixa Livre · Novo Pedido
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Toque nos produtos ao lado para iniciar a venda.
+                    </p>
                   </div>
                 </div>
               ) : (

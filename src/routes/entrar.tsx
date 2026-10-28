@@ -127,9 +127,11 @@ function EntrarPage() {
 
   // Auth state
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [authMode, setAuthMode] = useState<"quick" | "account">("quick");
-  const [accountSubmode, setAccountSubmode] = useState<"choose" | "form">("choose");
+  const [authMode, setAuthMode] = useState<"quick" | "account">("account");
+  const [accountSubmode, setAccountSubmode] = useState<"choose" | "form">("form");
   const [signup, setSignup] = useState(false);
+  const [loginName, setLoginName] = useState("");
+  const [loginPhone, setLoginPhone] = useState("");
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
@@ -153,34 +155,41 @@ function EntrarPage() {
     };
   }, []);
 
-  // Check auth session
+  // Check auth session e sincroniza dados salvos
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      const email = data.user?.email ?? null;
+    type AuthUserLike = { email?: string | null; user_metadata?: Record<string, unknown> } | null | undefined;
+    const syncUser = (user: AuthUserLike) => {
+      const email = user?.email ?? null;
       setUserEmail(email);
-      if (email && !profile.email) {
-        updateProfile({
-          email,
-          name:
-            profile.name ||
-            (data.user?.user_metadata?.["full_name"] as string | undefined) ||
-            (email.split("@")[0] ?? ""),
-        });
+      if (user) {
+        const meta = user.user_metadata || {};
+        const saved = getSavedCustomer();
+        const merged: CustomerProfile = {
+          ...saved,
+          email: email ?? saved.email,
+          name: saved.name || (meta["full_name"] as string) || (meta["name"] as string) || (email ? email.split("@")[0] ?? "" : ""),
+          phone: saved.phone || (meta["phone"] as string) || "",
+          cep: saved.cep || (meta["cep"] as string) || "",
+          street: saved.street || (meta["street"] as string) || "",
+          number: saved.number || (meta["number"] as string) || "",
+          complement: saved.complement || (meta["complement"] as string) || "",
+          neighborhood: saved.neighborhood || (meta["neighborhood"] as string) || "",
+          city: saved.city || (meta["city"] as string) || "São Paulo",
+          reference: saved.reference || (meta["reference"] as string) || "",
+        };
+        setProfileState(merged);
+        saveCustomer(merged);
+        // Quando o cliente já estiver logado e identificado, pula direto para a etapa 2 (Modo de entrega)
+        if (merged.name.trim() && merged.phone.replace(/\D/g, "").length >= 8) {
+          setCurrentStep((curr) => (curr === 0 ? 1 : curr));
+        }
       }
-    });
+    };
+
+    supabase.auth.getUser().then(({ data }) => syncUser(data.user));
 
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      const email = s?.user?.email ?? null;
-      setUserEmail(email);
-      if (email && !profile.email) {
-        updateProfile({
-          email,
-          name:
-            profile.name ||
-            (s?.user?.user_metadata?.["full_name"] as string | undefined) ||
-            (email.split("@")[0] ?? ""),
-        });
-      }
+      syncUser(s?.user);
     });
 
     return () => sub.subscription.unsubscribe();
@@ -190,6 +199,23 @@ function EntrarPage() {
     setProfileState((prev) => {
       const updated = { ...prev, ...data };
       saveCustomer(updated);
+      if (userEmail) {
+        supabase.auth
+          .updateUser({
+            data: {
+              name: updated.name,
+              phone: updated.phone,
+              cep: updated.cep,
+              street: updated.street,
+              number: updated.number,
+              complement: updated.complement,
+              neighborhood: updated.neighborhood,
+              city: updated.city,
+              reference: updated.reference,
+            },
+          })
+          .catch(() => {});
+      }
       return updated;
     });
   };
@@ -262,7 +288,14 @@ function EntrarPage() {
       ? await supabase.auth.signUp({
           email: loginEmail,
           password: loginPassword,
-          options: { emailRedirectTo: window.location.origin + "/entrar" },
+          options: {
+            emailRedirectTo: window.location.origin + "/entrar",
+            data: {
+              full_name: loginName || (loginEmail.split("@")[0] ?? ""),
+              name: loginName || (loginEmail.split("@")[0] ?? ""),
+              phone: loginPhone,
+            },
+          },
         })
       : await supabase.auth.signInWithPassword({
           email: loginEmail,
@@ -280,10 +313,15 @@ function EntrarPage() {
     toast.success("Você entrou com sucesso!");
     const currentMail = res.data.user?.email || loginEmail;
     setUserEmail(currentMail);
+    const meta = (res.data.user?.user_metadata || {}) as Record<string, unknown>;
+    const finalName = loginName || (meta["full_name"] as string) || (meta["name"] as string) || profile.name || (currentMail.split("@")[0] ?? "");
+    const finalPhone = loginPhone || (meta["phone"] as string) || profile.phone;
     updateProfile({
       email: currentMail,
-      name: profile.name || (currentMail.split("@")[0] ?? ""),
+      name: finalName,
+      phone: finalPhone,
     });
+    // Pula diretamente para a etapa 2 (Modo de entrega)
     setCurrentStep(1);
   };
 
@@ -687,10 +725,21 @@ function EntrarPage() {
                   </Button>
                 </div>
               ) : (
-                /* Unauthenticated: Quick identification or Account tabs */
+                /* Unauthenticated: Login ou Cadastro */
                 <div className="mt-6">
                   {/* Mode switch */}
                   <div className="flex rounded-xl bg-secondary p-1">
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode("account")}
+                      className={`flex-1 rounded-lg py-2 text-sm font-bold transition ${
+                        authMode === "account"
+                          ? "bg-card text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Login / Cadastre-se
+                    </button>
                     <button
                       type="button"
                       onClick={() => setAuthMode("quick")}
@@ -702,23 +751,138 @@ function EntrarPage() {
                     >
                       Identificação Rápida
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setAuthMode("account")}
-                      className={`flex-1 rounded-lg py-2 text-sm font-bold transition ${
-                        authMode === "account"
-                          ? "bg-card text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      Entrar / Cadastrar
-                    </button>
                   </div>
 
-                  {authMode === "quick" ? (
+                  {authMode === "account" ? (
+                    <div className="mt-5 space-y-4">
+                      {/* Botão Google OAuth */}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleGoogleAuth}
+                        className="relative h-12 w-full font-bold shadow-sm hover:border-primary"
+                      >
+                        <span className="absolute left-4">
+                          <GoogleIcon />
+                        </span>
+                        Continuar com Google
+                      </Button>
+
+                      <div className="relative my-2 flex items-center justify-center text-xs text-muted-foreground">
+                        <span className="h-px flex-1 bg-border" />
+                        <span className="px-3 bg-card font-semibold uppercase">ou com e-mail</span>
+                        <span className="h-px flex-1 bg-border" />
+                      </div>
+
+                      {/* Alternador Entrar vs Criar Conta */}
+                      <div className="grid grid-cols-2 rounded-lg border bg-background p-1 text-xs font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setSignup(false)}
+                          className={`rounded-md py-1.5 transition ${
+                            !signup
+                              ? "bg-electric text-primary-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          Já tenho conta (Entrar)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSignup(true)}
+                          className={`rounded-md py-1.5 transition ${
+                            signup
+                              ? "bg-electric text-primary-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          Criar nova conta
+                        </button>
+                      </div>
+
+                      <form onSubmit={handleEmailAuth} className="space-y-3 pt-1">
+                        {signup && (
+                          <>
+                            <div>
+                              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                Nome Completo *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={loginName}
+                                onChange={(e) => setLoginName(e.target.value)}
+                                placeholder="Ex: Roberto Carlos"
+                                className="mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                Celular / WhatsApp com DDD *
+                              </label>
+                              <input
+                                type="tel"
+                                required
+                                value={loginPhone}
+                                onChange={(e) => setLoginPhone(formatPhone(e.target.value))}
+                                placeholder="(11) 99999-9999"
+                                className="mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary"
+                              />
+                            </div>
+                          </>
+                        )}
+
+                        <div>
+                          <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                            E-mail *
+                          </label>
+                          <input
+                            type="email"
+                            required
+                            placeholder="seu@email.com"
+                            value={loginEmail}
+                            onChange={(e) => setLoginEmail(e.target.value)}
+                            className="mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                            Senha * (mínimo 6 dígitos)
+                          </label>
+                          <input
+                            type="password"
+                            required
+                            minLength={6}
+                            placeholder="Sua senha segura"
+                            value={loginPassword}
+                            onChange={(e) => setLoginPassword(e.target.value)}
+                            className="mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary"
+                          />
+                        </div>
+
+                        <Button
+                          type="submit"
+                          disabled={authLoading}
+                          className="mt-2 h-12 w-full rounded-full bg-electric font-bold text-primary-foreground shadow-glow"
+                        >
+                          {authLoading
+                            ? "Conectando..."
+                            : signup
+                              ? "Cadastrar e Avançar para Entrega"
+                              : "Entrar e Avançar para Entrega"}
+                        </Button>
+                      </form>
+
+                      <p className="text-center text-xs text-muted-foreground pt-1">
+                        Seus dados e endereços salvos ficarão disponíveis para suas próximas compras!
+                      </p>
+                    </div>
+                  ) : (
+                    /* Identificação Rápida */
                     <div className="mt-5 space-y-4">
                       <p className="text-xs text-muted-foreground">
-                        Sem senhas complicadas. Preencha seus dados rápidos para receber o pedido:
+                        Preencha seus dados rápidos para receber o pedido sem criar senha:
                       </p>
                       <div>
                         <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -766,73 +930,6 @@ function EntrarPage() {
                         Avançar para Entrega <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
                     </div>
-                  ) : (
-                    <div className="mt-5">
-                      {accountSubmode === "choose" ? (
-                        <div className="space-y-3">
-                          <Button
-                            variant="outline"
-                            onClick={handleGoogleAuth}
-                            className="relative h-11 w-full font-bold uppercase"
-                          >
-                            <span className="absolute left-4">
-                              <GoogleIcon />
-                            </span>
-                            Continuar com Google
-                          </Button>
-                          <Button
-                            onClick={() => setAccountSubmode("form")}
-                            className="relative h-11 w-full font-bold uppercase"
-                          >
-                            <Mail className="absolute left-4 h-4 w-4" />
-                            Entrar com E-mail e Senha
-                          </Button>
-                        </div>
-                      ) : (
-                        <form onSubmit={handleEmailAuth} className="space-y-3">
-                          <input
-                            type="email"
-                            required
-                            placeholder="Seu e-mail"
-                            value={loginEmail}
-                            onChange={(e) => setLoginEmail(e.target.value)}
-                            className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary"
-                          />
-                          <input
-                            type="password"
-                            required
-                            minLength={6}
-                            placeholder="Sua senha"
-                            value={loginPassword}
-                            onChange={(e) => setLoginPassword(e.target.value)}
-                            className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary"
-                          />
-                          <Button
-                            type="submit"
-                            disabled={authLoading}
-                            className="h-11 w-full font-bold uppercase"
-                          >
-                            {authLoading ? "Aguarde..." : signup ? "Criar conta" : "Entrar"}
-                          </Button>
-                          <div className="flex justify-between text-xs">
-                            <button
-                              type="button"
-                              className="text-primary hover:underline"
-                              onClick={() => setSignup(!signup)}
-                            >
-                              {signup ? "Já possuo uma conta" : "Criar uma nova conta"}
-                            </button>
-                            <button
-                              type="button"
-                              className="text-muted-foreground hover:underline"
-                              onClick={() => setAccountSubmode("choose")}
-                            >
-                              Voltar
-                            </button>
-                          </div>
-                        </form>
-                      )}
-                    </div>
                   )}
                 </div>
               )}
@@ -854,6 +951,25 @@ function EntrarPage() {
                     Como você prefere receber suas bebidas?
                   </p>
                 </div>
+              </div>
+
+              {/* Banner do Cliente Identificado */}
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <UserCheck className="h-4 w-4 text-primary shrink-0" />
+                  <span className="text-foreground">
+                    Identificado como: <strong>{profile.name || "Cliente"}</strong> · Tel:{" "}
+                    <strong>{profile.phone || "Não informado"}</strong>
+                    {userEmail && <span className="text-muted-foreground ml-1">({userEmail})</span>}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep(0)}
+                  className="font-bold text-primary hover:underline text-left sm:text-right"
+                >
+                  Alterar dados
+                </button>
               </div>
 
               {/* Delivery mode selection */}
@@ -904,9 +1020,16 @@ function EntrarPage() {
               {/* Form conditional on mode */}
               {profile.mode === "entrega" ? (
                 <div className="mt-6 space-y-3 rounded-2xl border bg-background/50 p-5">
-                  <h4 className="flex items-center gap-2 text-sm font-bold text-foreground">
-                    <MapPin className="h-4 w-4 text-primary" /> Endereço de Entrega
-                  </h4>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h4 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                      <MapPin className="h-4 w-4 text-primary" /> Endereço de Entrega
+                    </h4>
+                    {profile.street && profile.number && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-500">
+                        <CheckCircle2 className="h-3 w-3" /> Endereço cadastrado carregado
+                      </span>
+                    )}
+                  </div>
 
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="sm:col-span-1">

@@ -107,18 +107,13 @@ function Index() {
   ];
 
   const [search, setSearch] = useState("");
-  const [scrolled, setScrolled] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 120);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
     supabase.auth.getUser().then(({ data }) => setUserEmail(data.user?.email ?? null));
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) =>
       setUserEmail(s?.user?.email ?? null),
     );
     return () => {
-      window.removeEventListener("scroll", onScroll);
       sub.subscription.unsubscribe();
     };
   }, []);
@@ -292,34 +287,34 @@ function Index() {
 
   return (
     <div className="min-h-screen">
-      <header className="relative z-30 border-b bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
+      {/* Barra Fixa Superior com Logo, Categorias, Busca e Ações */}
+      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md shadow-sm">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5 sm:px-5 sm:py-3 md:gap-5">
           {logo}
-          {actions}
-        </div>
-      </header>
 
-      <div
-        className={`fixed inset-x-0 top-0 z-30 border-b bg-background shadow-glow transition-transform duration-300 ${
-          scrolled ? "translate-y-0" : "-translate-y-full"
-        }`}
-        aria-hidden={!scrolled}
-      >
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-3 md:gap-8">
-          {logo}
+          {/* Menu de Categorias */}
           <DropdownMenu>
-            <DropdownMenuTrigger className="hidden items-center gap-1 font-bold uppercase hover:text-primary md:flex">
-              Categorias <ChevronDown className="h-4 w-4" />
+            <DropdownMenuTrigger className="flex shrink-0 items-center gap-1.5 rounded-xl border bg-card px-2.5 py-2 text-xs font-bold uppercase transition hover:border-primary hover:text-primary sm:px-3 sm:text-sm">
+              <span className="hidden sm:inline">Categorias</span>
+              <span className="sm:hidden">Menu</span>
+              <ChevronDown className="h-4 w-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <DropdownMenuContent align="start" className="w-52">
               {chips.map((c) => (
-                <DropdownMenuItem key={c.name} onClick={() => pickCat(c.name)}>
-                  {c.name}
+                <DropdownMenuItem
+                  key={c.name}
+                  onClick={() => pickCat(c.name)}
+                  className="flex items-center justify-between cursor-pointer font-medium"
+                >
+                  <span>{c.name}</span>
+                  {cat === c.name && <span className="h-2 w-2 rounded-full bg-electric" />}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card px-3 py-2">
+
+          {/* Campo de Busca por Item da Loja */}
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 py-2 focus-within:border-primary transition">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input
               value={search}
@@ -327,13 +322,24 @@ function Index() {
                 setSearch(e.target.value);
                 document.getElementById("cardapio")?.scrollIntoView({ behavior: "smooth" });
               }}
-              placeholder="Busque por um item na loja"
-              className="w-full bg-transparent text-sm outline-none"
+              placeholder="Busque por um item na loja..."
+              className="w-full bg-transparent text-xs sm:text-sm outline-none"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="text-muted-foreground hover:text-foreground"
+                aria-label="Limpar busca"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </label>
+
           {actions}
         </div>
-      </div>
+      </header>
 
 
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 md:grid-cols-2 md:py-20">

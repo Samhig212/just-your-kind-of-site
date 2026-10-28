@@ -53,6 +53,7 @@ export const listAllProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabase = await assertAdmin(context);
+    await supabase.from("products").update({ stock_quantity: 100 }).is("stock_quantity", null);
     const { data, error } = await supabase.from("products").select("*").order("sort_order");
     if (error) throw new Error("Não foi possível carregar os produtos.");
     const { productImageUrls } = await import("./store.server");
@@ -141,6 +142,22 @@ export const createSale = createServerFn({ method: "POST" })
       .eq("id", result["id"])
       .single();
     if (!sale) throw new Error("Venda registrada, mas não foi possível ler o total.");
+
+    // Garante que o estoque seja ajustado caso estivesse nulo no banco
+    for (const item of data.items) {
+      const { data: prod } = await supabase
+        .from("products")
+        .select("stock_quantity")
+        .eq("id", item.productId)
+        .single();
+      if (prod && prod.stock_quantity === null) {
+        await supabase
+          .from("products")
+          .update({ stock_quantity: Math.max(0, 100 - item.quantity) })
+          .eq("id", item.productId);
+      }
+    }
+
     return { id: sale.id, total: sale.total };
   });
 

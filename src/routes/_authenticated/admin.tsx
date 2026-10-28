@@ -6,7 +6,6 @@ import { ArrowLeft, Plus, Pencil, Trash2, Eye, EyeOff } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { ProductPhoto } from "@/components/product-photo";
-import { SalesReport } from "@/components/sales-report";
 import { supabase } from "@/integrations/supabase/client";
 import { listAllProducts, saveProduct, deleteProduct, updatePrices } from "@/lib/pdv.functions";
 
@@ -244,7 +243,6 @@ function Produtos() {
             <p className="text-muted-foreground">Nenhum produto cadastrado ainda.</p>
           )}
         </div>
-        <SalesReport />
       </div>
 
       {formOpen && (

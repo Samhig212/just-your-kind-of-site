@@ -51,6 +51,27 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
           ? error.message
           : "Não foi possível registrar o pedido. Tente novamente.",
       );
+
+    // Garante que o estoque seja ajustado caso estivesse nulo no banco
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      for (const item of data.items) {
+        const { data: prod } = await supabaseAdmin
+          .from("products")
+          .select("stock_quantity")
+          .eq("id", item.productId)
+          .single();
+        if (prod && prod.stock_quantity === null) {
+          await supabaseAdmin
+            .from("products")
+            .update({ stock_quantity: Math.max(0, 100 - item.quantity) })
+            .eq("id", item.productId);
+        }
+      }
+    } catch {
+      // Caso supabaseAdmin não esteja disponível no ambiente atual
+    }
+
     return { id: result["id"], total: result["total"] };
   });
 
