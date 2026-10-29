@@ -16,8 +16,8 @@ export function ThemeToggle({ className, variant = "ghost" }: ThemeToggleProps) 
       variant={variant}
       size="icon"
       onClick={toggleTheme}
-      aria-label={theme === "dark" ? "Mudar para modo claro" : "Mudar para modo escuro"}
-      title={theme === "dark" ? "Modo Claro" : "Modo Escuro"}
+      aria-label={theme === "dark" ? "Mudar para modo cinza" : "Mudar para modo escuro"}
+      title={theme === "dark" ? "Modo Cinza" : "Modo Escuro"}
       className={`relative grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card/80 text-foreground transition-all duration-300 hover:border-primary/70 hover:text-primary hover:scale-105 ${
         className || ""
       }`}

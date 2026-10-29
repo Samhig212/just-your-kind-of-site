@@ -116,16 +116,6 @@ const catIcons: Record<string, typeof Beer> = {
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-// Sugestões inteligentes rápidas para busca preditiva
-const PREDICTIVE_TAGS = [
-  { label: "🍺 Cervejas", cat: "Cervejas" },
-  { label: "🥃 Whisky", query: "Whisky" },
-  { label: "🧊 Gelo", cat: "Gelo" },
-  { label: "⚡ Energéticos", cat: "Energéticos" },
-  { label: "🍷 Vinhos", cat: "Vinhos" },
-  { label: "🥜 Petiscos", cat: "Petiscos" },
-];
-
 function Index() {
   const navigate = useNavigate();
   const { data: products } = useSuspenseQuery(productsQueryOptions);
@@ -226,34 +216,14 @@ function Index() {
 
   // Controle de rolagem / arraste horizontal para as categorias do Cardápio
   const catScrollRef = useRef<HTMLDivElement | null>(null);
-  const [catScrollPct, setCatScrollPct] = useState(0);
   const isDraggingCat = useRef(false);
   const dragStartX = useRef(0);
   const dragStartScrollLeft = useRef(0);
-
-  const handleCatScroll = () => {
-    const el = catScrollRef.current;
-    if (!el) return;
-    const max = el.scrollWidth - el.clientWidth;
-    if (max <= 0) {
-      setCatScrollPct(0);
-      return;
-    }
-    setCatScrollPct(Math.round((el.scrollLeft / max) * 100));
-  };
 
   const scrollCategoriesBy = (delta: number) => {
     const el = catScrollRef.current;
     if (!el) return;
     el.scrollBy({ left: delta, behavior: "smooth" });
-  };
-
-  const handleSliderChange = (pct: number) => {
-    setCatScrollPct(pct);
-    const el = catScrollRef.current;
-    if (!el) return;
-    const max = el.scrollWidth - el.clientWidth;
-    el.scrollLeft = (pct / 100) * max;
   };
 
   useEffect(() => {
@@ -622,12 +592,6 @@ function Index() {
             Cardápio
           </DropdownMenuItem>
           <DropdownMenuItem
-            onSelect={() => scrollToSection("frete")}
-            className="cursor-pointer rounded-xl font-medium"
-          >
-            Regiões & Frete
-          </DropdownMenuItem>
-          <DropdownMenuItem
             onSelect={() => scrollToSection("sobre")}
             className="cursor-pointer rounded-xl font-medium"
           >
@@ -786,9 +750,6 @@ function Index() {
             <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-accent/80 px-3.5 py-1 text-xs sm:text-sm font-bold text-foreground backdrop-blur-sm">
               <Clock className="h-4 w-4 text-primary" /> Entrega em até 30-45 min
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/70 px-3 py-1 text-xs font-bold text-muted-foreground">
-              ⭐ 5.0 · +5.000 pedidos
-            </span>
           </div>
 
           <h1 className="mt-5 font-display text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl md:text-6xl text-foreground">
@@ -834,86 +795,10 @@ function Index() {
             (r) => r.name.toLowerCase() === regName.toLowerCase(),
           );
           selectRegion(regName, found);
-          scrollToSection("frete");
+          scrollToSection("cardapio");
+          toast.success(`Região de entrega selecionada: ${regName} (${brl(found?.price ?? 0)})`);
         }}
       />
-
-      {/* ============================================================ */}
-      {/* SEÇÃO DE TAXAS DE ENTREGA POR REGIÃO (FRETE)                  */}
-      {/* ============================================================ */}
-      <section id="frete" className="mx-auto max-w-6xl scroll-mt-24 px-5 pb-10">
-        <div className="rounded-3xl border border-border/80 bg-card/85 p-5 shadow-sm backdrop-blur-xl sm:p-6 transition-all duration-300 hover:border-border">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-electric/15 text-primary shadow-sm">
-                <Bike className="h-6 w-6" />
-              </div>
-              <div>
-                <h2 className="font-display text-base font-extrabold uppercase tracking-wider text-foreground sm:text-lg">
-                  Taxas de Entrega por Região
-                </h2>
-                <p className="text-xs text-muted-foreground sm:text-sm">
-                  Clique na sua região para calcular o frete automaticamente no carrinho:
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {shippingRates.map((rate) => {
-                const isSelected =
-                  selectedRegionName !== "retirada" &&
-                  selectedRate?.name.toLowerCase() === rate.name.toLowerCase();
-                return (
-                  <button
-                    key={rate.id}
-                    type="button"
-                    onClick={() => selectRegion(rate.name, rate)}
-                    className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-bold transition-all duration-200 hover:scale-105 ${
-                      isSelected
-                        ? "border-primary bg-electric text-primary-foreground shadow-sm"
-                        : "border-border/80 bg-background/70 text-foreground hover:border-primary/70"
-                    }`}
-                  >
-                    <MapPin className="h-3.5 w-3.5 shrink-0" />
-                    <span>{rate.name}</span>
-                    <span
-                      className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${
-                        isSelected
-                          ? "bg-black/20 text-primary-foreground"
-                          : "bg-primary/15 text-primary"
-                      }`}
-                    >
-                      {brl(rate.price)}
-                    </span>
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() => selectRegion("retirada")}
-                className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-bold transition-all duration-200 hover:scale-105 ${
-                  selectedRegionName === "retirada"
-                    ? "border-primary bg-electric text-primary-foreground shadow-sm"
-                    : "border-border/80 bg-background/70 text-foreground hover:border-primary/70"
-                }`}
-              >
-                <Store className="h-3.5 w-3.5 shrink-0" />
-                <span>Retirada</span>
-                <span
-                  className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${
-                    selectedRegionName === "retirada"
-                      ? "bg-black/20 text-primary-foreground"
-                      : "bg-emerald-500/15 text-emerald-500"
-                  }`}
-                >
-                  Grátis
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* ============================================================ */}
       {/* CARDÁPIO COM FILTRO DE CATEGORIAS, BUSCA E SOFT UI CARDS     */}
@@ -928,50 +813,26 @@ function Index() {
               Escolha suas bebidas favoritas, trincando de geladas e prontas para entrega.
             </p>
           </div>
-          <span className="rounded-full border border-border/80 bg-card/80 px-3 py-1 text-xs font-bold text-muted-foreground">
-            {list.length} {list.length === 1 ? "item disponível" : "itens disponíveis"}
-          </span>
-        </div>
-
-        {/* Sugestões Rápidas de Busca Preditiva */}
-        <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            🔥 Mais buscados:
-          </span>
-          {PREDICTIVE_TAGS.map((tag) => (
-            <button
-              key={tag.label}
-              type="button"
-              onClick={() => {
-                if (tag.cat) {
-                  setCat(tag.cat);
+          <div className="flex items-center gap-2">
+            {(search || cat !== "Todos") && (
+              <button
+                type="button"
+                onClick={() => {
                   setSearch("");
-                } else if (tag.query) {
                   setCat("Todos");
-                  setSearch(tag.query);
-                }
-                scrollToSection("cardapio");
-              }}
-              className="rounded-full border border-border/70 bg-card/70 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-all duration-200 hover:border-primary/70 hover:bg-card hover:text-primary"
-            >
-              {tag.label}
-            </button>
-          ))}
-          {(search || cat !== "Todos") && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("");
-                setCat("Todos");
-              }}
-              className="text-[11px] font-bold text-primary underline underline-offset-2 hover:opacity-80"
-            >
-              Limpar filtros
-            </button>
-          )}
+                }}
+                className="rounded-full border border-primary/50 bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary transition hover:bg-primary/20"
+              >
+                Limpar filtros ✕
+              </button>
+            )}
+            <span className="rounded-full border border-border/80 bg-card/80 px-3 py-1 text-xs font-bold text-muted-foreground">
+              {list.length} {list.length === 1 ? "item disponível" : "itens disponíveis"}
+            </span>
+          </div>
         </div>
 
-        {/* Barra de Categorias com Setas e Barra de Arraste (Slider) */}
+        {/* Barra de Categorias com Setas e Arraste por Toque/Mouse */}
         <div className="mt-5 space-y-2.5">
           <div className="relative flex items-center gap-2">
             <button
@@ -985,7 +846,6 @@ function Index() {
 
             <div
               ref={catScrollRef}
-              onScroll={handleCatScroll}
               onMouseDown={(e) => {
                 const el = catScrollRef.current;
                 if (!el) return;
@@ -1034,22 +894,6 @@ function Index() {
             >
               <ChevronRight className="h-4 w-4" />
             </button>
-          </div>
-
-          {/* Elemento de Arraste (Slider Horizontal) para navegar por todas as categorias */}
-          <div className="flex items-center gap-3 px-1">
-            <span className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
-              <SlidersHorizontal className="h-3 w-3 text-primary" /> Arraste para ver mais categorias:
-            </span>
-            <input
-              type="range"
-              aria-label="Arrastar lista de categorias"
-              min={0}
-              max={100}
-              value={catScrollPct}
-              onChange={(e) => handleSliderChange(Number(e.target.value))}
-              className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-secondary accent-primary"
-            />
           </div>
         </div>
 
