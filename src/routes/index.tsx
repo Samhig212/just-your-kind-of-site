@@ -11,6 +11,8 @@ import {
   ChevronRight,
   ShoppingBag,
   SlidersHorizontal,
+  Sparkles,
+  Command,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -64,6 +66,8 @@ import { AgeGateModal } from "@/components/age-gate-modal";
 import { AuthGateModal } from "@/components/auth-gate-modal";
 import { AccountModal } from "@/components/account-modal";
 import { FloatingSocialButtons } from "@/components/floating-social-buttons";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { BentoGrid } from "@/components/bento-grid";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
@@ -101,9 +105,6 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-// TODO: trocar pelo WhatsApp real da adega
-const WHATSAPP = "5511999999999";
-
 const catIcons: Record<string, typeof Beer> = {
   Cervejas: Beer,
   Destilados: GlassWater,
@@ -115,6 +116,16 @@ const catIcons: Record<string, typeof Beer> = {
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+// Sugestões inteligentes rápidas para busca preditiva
+const PREDICTIVE_TAGS = [
+  { label: "🍺 Cervejas", cat: "Cervejas" },
+  { label: "🥃 Whisky", query: "Whisky" },
+  { label: "🧊 Gelo", cat: "Gelo" },
+  { label: "⚡ Energéticos", cat: "Energéticos" },
+  { label: "🍷 Vinhos", cat: "Vinhos" },
+  { label: "🥜 Petiscos", cat: "Petiscos" },
+];
+
 function Index() {
   const navigate = useNavigate();
   const { data: products } = useSuspenseQuery(productsQueryOptions);
@@ -125,7 +136,7 @@ function Index() {
   const [pending, setPending] = useState(false);
   const [payment, setPayment] = useState(
     "Não informado" as
-      "Não informado" | "Dinheiro" | "Pix" | "Cartão de crédito" | "Cartão de débito",
+    "Não informado" | "Dinheiro" | "Pix" | "Cartão de crédito" | "Cartão de débito",
   );
   const [requestKey, setRequestKey] = useState<string | null>(null);
   const submitOrder = useServerFn(submitStoreOrder);
@@ -141,12 +152,44 @@ function Index() {
   ];
 
   const [search, setSearch] = useState("");
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userName, setUserName] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Atalho inteligente de teclado (Ctrl+K ou /) para focar na busca
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        scrollToSection("cardapio");
+      } else if (
+        e.key === "/" &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA"
+      ) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        scrollToSection("cardapio");
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  // Estado da sessão do cliente autenticado
+  const [userEmail, setUserEmail] = useState<string | null>(() => {
+    const session = getCustomerSession();
+    return session?.email || null;
+  });
+  const [userName, setUserName] = useState<string | null>(() => {
+    const session = getCustomerSession();
+    return session?.name || null;
+  });
+
+  // Modais de Autenticação e Minha Conta
   const [authGateOpen, setAuthGateOpen] = useState(false);
   const [authGateMode, setAuthGateMode] = useState<"choose" | "login" | "register">("choose");
-  const [openCartAfterAuth, setOpenCartAfterAuth] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [openCartAfterAuth, setOpenCartAfterAuth] = useState(false);
 
   // Estado da Região de Frete selecionada pelo cliente
   const [selectedRegionName, setSelectedRegionName] = useState<string>(() => {
@@ -214,7 +257,7 @@ function Index() {
   };
 
   useEffect(() => {
-    // 1. Carrega sessão persistente do cliente (não desloga mais ao recarregar)
+    // 1. Carrega sessão persistente do cliente
     const session = getCustomerSession();
     if (session?.email) {
       setUserEmail(session.email);
@@ -300,7 +343,7 @@ function Index() {
     if (typeof window === "undefined") return;
     const checkHash = () => {
       const h = window.location.hash.replace("#", "");
-      if (h === "sobre" || h === "cardapio") {
+      if (h === "sobre" || h === "cardapio" || h === "frete") {
         setTimeout(() => {
           document.getElementById(h)?.scrollIntoView({ behavior: "smooth", block: "start" });
         }, 100);
@@ -342,6 +385,7 @@ function Index() {
     setCat(c);
     scrollToSection("cardapio");
   };
+
   const q = search.trim().toLowerCase();
   const list = products.filter(
     (p) =>
@@ -489,7 +533,7 @@ function Index() {
       title="Voltar ao topo do site"
       className="group flex shrink-0 items-center gap-2.5 transition hover:opacity-90"
     >
-      <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-lg text-foreground shadow-sm transition group-hover:scale-105">
+      <span className="grid h-10 w-10 place-items-center rounded-2xl border-2 border-primary bg-bolt font-display text-lg text-foreground shadow-sm transition-transform duration-300 group-hover:scale-105">
         W
       </span>
       <span className="hidden font-display text-sm font-extrabold tracking-tight sm:inline sm:text-base">
@@ -499,14 +543,17 @@ function Index() {
   );
 
   const actions = (
-    <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+    <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+      {/* Botão de Alternância de Tema Claro / Escuro */}
+      <ThemeToggle />
+
       {userEmail ? (
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setAccountModalOpen(true)}
             title="Acessar Minha Conta"
-            className="group flex items-center gap-2.5 rounded-full border border-border/70 bg-card/80 py-1 pl-1 pr-2.5 transition hover:border-primary/70 hover:bg-card sm:pl-3 sm:pr-1.5"
+            className="group flex items-center gap-2 rounded-full border border-border/70 bg-card/85 py-1 pl-1 pr-2.5 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:bg-card sm:pl-3 sm:pr-1.5"
           >
             <div className="hidden text-right leading-tight sm:block">
               <span className="block text-[10px] font-bold uppercase tracking-wider text-primary">
@@ -518,7 +565,7 @@ function Index() {
             </div>
             <span
               aria-label={`Conta de ${userName || userEmail}`}
-              className="grid h-8 w-8 place-items-center rounded-full border-2 border-primary bg-electric font-display text-sm font-black text-primary-foreground shadow-sm transition group-hover:scale-105"
+              className="grid h-8 w-8 place-items-center rounded-full border-2 border-primary bg-electric font-display text-sm font-black text-primary-foreground shadow-sm transition-transform duration-300 group-hover:scale-105"
             >
               {userInitial}
             </span>
@@ -532,13 +579,13 @@ function Index() {
             setOpenCartAfterAuth(false);
             setAuthGateOpen(true);
           }}
-          className="flex items-center gap-2 rounded-full border border-border/70 bg-card/80 px-3 py-1.5 text-xs font-semibold transition hover:border-primary/70 hover:text-primary sm:text-sm"
+          className="flex items-center gap-2 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-xs font-bold shadow-sm backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary sm:text-sm"
         >
           <div className="hidden text-right leading-tight md:block">
             <span className="block text-[10px] text-muted-foreground">Olá, bem-vindo(a)</span>
             <span className="block font-bold">Entrar / Cadastrar</span>
           </div>
-          <UserCircle className="h-6 w-6 text-primary" />
+          <UserCircle className="h-5 w-5 text-primary sm:h-6 sm:w-6" />
         </button>
       )}
 
@@ -546,11 +593,11 @@ function Index() {
       <button
         aria-label="Abrir carrinho"
         onClick={handleOpenCart}
-        className="relative grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card/80 transition hover:border-primary/70 hover:text-primary"
+        className="relative grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card/85 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary hover:scale-105"
       >
         <ShoppingCart className="h-5 w-5" />
         {count > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-electric text-xs font-bold text-primary-foreground shadow-sm">
+          <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-electric text-[11px] font-black text-primary-foreground shadow-sm animate-in zoom-in">
             {count}
           </span>
         )}
@@ -559,44 +606,51 @@ function Index() {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Menu"
-          className="grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card/80 transition hover:border-primary/70 hover:text-primary"
+          className="grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card/85 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary hover:scale-105"
         >
           <MenuIcon className="h-5 w-5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
-          className="w-52"
+          className="w-56 rounded-2xl border-border/80 bg-card/95 p-2 shadow-xl backdrop-blur-xl"
           onCloseAutoFocus={(e) => e.preventDefault()}
         >
           <DropdownMenuItem
             onSelect={() => scrollToSection("cardapio")}
-            className="cursor-pointer font-medium"
+            className="cursor-pointer rounded-xl font-medium"
           >
             Cardápio
           </DropdownMenuItem>
           <DropdownMenuItem
+            onSelect={() => scrollToSection("frete")}
+            className="cursor-pointer rounded-xl font-medium"
+          >
+            Regiões & Frete
+          </DropdownMenuItem>
+          <DropdownMenuItem
             onSelect={() => scrollToSection("sobre")}
-            className="cursor-pointer font-medium"
+            className="cursor-pointer rounded-xl font-medium"
           >
             Sobre nós
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => setTimeout(() => handleOpenCart(), 60)}
-            className="cursor-pointer font-medium"
+            className="cursor-pointer rounded-xl font-medium"
           >
             Meu carrinho
           </DropdownMenuItem>
+          <div className="my-1 border-t border-border/60" />
           {userEmail ? (
             <>
               <DropdownMenuItem
                 onSelect={() => setTimeout(() => setAccountModalOpen(true), 60)}
-                className="cursor-pointer font-semibold text-primary"
+                className="cursor-pointer rounded-xl font-semibold text-primary"
               >
                 Minha conta (Cadastro)
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => handleSignOut()}
-                className="cursor-pointer font-semibold text-destructive"
+                className="cursor-pointer rounded-xl font-semibold text-destructive"
               >
                 Sair da conta
               </DropdownMenuItem>
@@ -611,7 +665,7 @@ function Index() {
                     setAuthGateOpen(true);
                   }, 60);
                 }}
-                className="cursor-pointer font-semibold text-foreground"
+                className="cursor-pointer rounded-xl font-semibold text-foreground"
               >
                 Entrar na conta
               </DropdownMenuItem>
@@ -623,7 +677,7 @@ function Index() {
                     setAuthGateOpen(true);
                   }, 60);
                 }}
-                className="cursor-pointer font-semibold text-primary"
+                className="cursor-pointer rounded-xl font-semibold text-primary"
               >
                 Cadastrar-se
               </DropdownMenuItem>
@@ -636,28 +690,28 @@ function Index() {
 
   return (
     <div id="topo" className="min-h-screen">
-      {/* Barra Fixa Superior com Logo, Categorias, Busca e Ações */}
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl shadow-sm">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5 sm:px-5 sm:py-3 md:gap-4">
+      {/* Barra Fixa Superior com Logo, Categorias, Busca Inteligente e Ações */}
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl shadow-sm transition-colors duration-300">
+        <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-3 py-2.5 sm:px-5 sm:py-3 md:gap-4">
           {logo}
 
           {/* Menu de Categorias */}
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border/80 bg-card/90 px-2.5 py-2 text-xs font-bold uppercase transition hover:border-primary/70 hover:text-primary sm:px-3.5 sm:text-sm">
+            <DropdownMenuTrigger className="flex shrink-0 items-center gap-1.5 rounded-2xl border border-border/80 bg-card/90 px-2.5 py-2 text-xs font-bold uppercase transition-all duration-200 hover:border-primary/70 hover:text-primary sm:px-3.5 sm:text-sm">
               <span className="hidden sm:inline">Categorias</span>
               <span className="sm:hidden">Menu</span>
               <ChevronDown className="h-4 w-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
-              className="w-56"
+              className="w-56 rounded-2xl border-border/80 bg-card/95 p-2 shadow-xl backdrop-blur-xl"
               onCloseAutoFocus={(e) => e.preventDefault()}
             >
               {chips.map((c) => (
                 <DropdownMenuItem
                   key={c.name}
                   onSelect={() => pickCat(c.name)}
-                  className="flex cursor-pointer items-center justify-between font-medium"
+                  className="flex cursor-pointer items-center justify-between rounded-xl font-medium"
                 >
                   <span>{c.name}</span>
                   {cat === c.name && <span className="h-2 w-2 rounded-full bg-electric" />}
@@ -666,7 +720,7 @@ function Index() {
               <div className="my-1 border-t border-border/60" />
               <DropdownMenuItem
                 onSelect={() => scrollToSection("sobre")}
-                className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-primary"
+                className="cursor-pointer rounded-xl text-xs font-semibold text-muted-foreground hover:text-primary"
               >
                 Sobre nós & Contato
               </DropdownMenuItem>
@@ -682,91 +736,124 @@ function Index() {
                     }
                   }, 60);
                 }}
-                className="cursor-pointer text-xs font-semibold text-primary"
+                className="cursor-pointer rounded-xl text-xs font-semibold text-primary"
               >
                 {userEmail ? "Minha Conta / Cadastro" : "Cadastrar / Entrar"}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Campo de Busca por Item da Loja */}
-          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border/80 bg-card/90 px-3 py-2 transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
-            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                scrollToSection("cardapio");
-              }}
-              placeholder="Busque por um item na loja..."
-              className="w-full bg-transparent text-xs outline-none sm:text-sm"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="text-muted-foreground hover:text-foreground"
-                aria-label="Limpar busca"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </label>
+          {/* Campo de Busca Inteligente e Preditiva */}
+          <div className="relative flex min-w-0 flex-1 items-center">
+            <label className="flex w-full items-center gap-2 rounded-2xl border border-border/80 bg-card/90 px-3 py-2 shadow-sm transition-all duration-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25">
+              <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <input
+                ref={searchInputRef}
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  scrollToSection("cardapio");
+                }}
+                placeholder="Busque cerveja, whisky, energético, gelo..."
+                aria-label="Buscar produtos na adega"
+                className="w-full bg-transparent text-xs outline-none sm:text-sm"
+              />
+              {search ? (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="text-muted-foreground hover:text-foreground"
+                  aria-label="Limpar busca"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <span className="hidden items-center gap-0.5 rounded border border-border/60 bg-muted/60 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground lg:inline-flex">
+                  <Command className="h-2.5 w-2.5" /> K
+                </span>
+              )}
+            </label>
+          </div>
 
           {actions}
         </div>
       </header>
 
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 md:grid-cols-2 md:py-20">
+      {/* Hero Section com Gradientes Sutis, Espaço Negativo e Tipografia Expressiva */}
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 md:grid-cols-2 md:py-16 lg:py-20">
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-accent/80 px-3.5 py-1 text-sm font-medium text-primary-glow backdrop-blur-sm">
-            <Clock className="h-4 w-4" /> Entrega em até 30 min
-          </span>
-          <h1 className="mt-5 text-4xl font-extrabold leading-tight md:text-6xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-accent/80 px-3.5 py-1 text-xs sm:text-sm font-bold text-foreground backdrop-blur-sm">
+              <Clock className="h-4 w-4 text-primary" /> Entrega em até 30-45 min
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/70 px-3 py-1 text-xs font-bold text-muted-foreground">
+              ⭐ 5.0 · +5.000 pedidos
+            </span>
+          </div>
+
+          <h1 className="mt-5 font-display text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl md:text-6xl text-foreground">
             Bebida <span className="text-electric">trincando</span> na sua porta.
           </h1>
-          <p className="mt-5 max-w-md text-lg text-muted-foreground">
-            Cerveja, destilados, energético e gelo. Escolha, monte o carrinho e finalize pelo site
-            ou WhatsApp.
+          <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
+            Cervejas geladas, destilados, combos, energéticos e gelo. Escolha seus itens, adicione ao
+            carrinho e receba rapidinho no conforto da sua casa.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
               href="#cardapio"
-              className="rounded-full bg-electric px-7 py-3 font-bold text-primary-foreground shadow-glow transition duration-200 hover:scale-105"
+              className="inline-flex items-center gap-2 rounded-full bg-electric px-7 py-3.5 font-display text-sm font-extrabold uppercase tracking-wider text-primary-foreground shadow-glow transition-all duration-300 hover:scale-105 active:scale-95"
             >
-              Pedir agora
+              <ShoppingBag className="h-4 w-4" /> Ver Cardápio
             </a>
-            <span className="flex items-center gap-2 px-2 text-sm text-muted-foreground">
+            <span className="flex items-center gap-2 px-2 text-xs sm:text-sm font-medium text-muted-foreground">
               <MapPin className="h-4 w-4 text-primary" /> Aberto todos os dias, 10h às 2h
             </span>
           </div>
         </div>
+
         <div className="relative">
-          <div className="absolute -inset-4 rounded-[2rem] bg-electric opacity-25 blur-3xl" />
+          <div className="absolute -inset-4 rounded-[2.5rem] bg-electric opacity-20 blur-3xl" />
           <img
             src={fachada.url}
             alt="Fachada da Willian Adega Elétrica"
+            loading="lazy"
+            decoding="async"
             width={1280}
             height={1169}
-            className="relative aspect-square w-full rounded-3xl border border-white/10 object-cover shadow-glow"
+            className="relative aspect-square w-full rounded-3xl border border-white/10 object-cover shadow-glow transition-transform duration-500 hover:scale-[1.01]"
           />
         </div>
       </section>
 
-      {/* Seção de Custo de Frete por Região na Página Principal */}
-      <section className="mx-auto max-w-6xl px-5 pb-10">
-        <div className="rounded-2xl border border-border/80 bg-card/90 p-4 shadow-sm backdrop-blur-md sm:p-5">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      {/* ============================================================ */}
+      {/* 2. DESIGN MODULAR (BENTO GRID) - DIFERENCIAIS DA ADEGA       */}
+      {/* ============================================================ */}
+      <BentoGrid
+        onSelectRegion={(regName) => {
+          const found = shippingRates.find(
+            (r) => r.name.toLowerCase() === regName.toLowerCase(),
+          );
+          selectRegion(regName, found);
+          scrollToSection("frete");
+        }}
+      />
+
+      {/* ============================================================ */}
+      {/* SEÇÃO DE TAXAS DE ENTREGA POR REGIÃO (FRETE)                  */}
+      {/* ============================================================ */}
+      <section id="frete" className="mx-auto max-w-6xl scroll-mt-24 px-5 pb-10">
+        <div className="rounded-3xl border border-border/80 bg-card/85 p-5 shadow-sm backdrop-blur-xl sm:p-6 transition-all duration-300 hover:border-border">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-electric/15 text-primary">
-                <Bike className="h-5 w-5" />
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-electric/15 text-primary shadow-sm">
+                <Bike className="h-6 w-6" />
               </div>
               <div>
-                <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-foreground sm:text-base">
+                <h2 className="font-display text-base font-extrabold uppercase tracking-wider text-foreground sm:text-lg">
                   Taxas de Entrega por Região
                 </h2>
-                <p className="text-xs text-muted-foreground">
-                  Selecione sua região abaixo para calcular o frete automaticamente no pedido:
+                <p className="text-xs text-muted-foreground sm:text-sm">
+                  Clique na sua região para calcular o frete automaticamente no carrinho:
                 </p>
               </div>
             </div>
@@ -781,7 +868,7 @@ function Index() {
                     key={rate.id}
                     type="button"
                     onClick={() => selectRegion(rate.name, rate)}
-                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition duration-200 ${
+                    className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-bold transition-all duration-200 hover:scale-105 ${
                       isSelected
                         ? "border-primary bg-electric text-primary-foreground shadow-sm"
                         : "border-border/80 bg-background/70 text-foreground hover:border-primary/70"
@@ -790,7 +877,7 @@ function Index() {
                     <MapPin className="h-3.5 w-3.5 shrink-0" />
                     <span>{rate.name}</span>
                     <span
-                      className={`rounded-md px-1.5 py-0.5 text-[11px] font-extrabold ${
+                      className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${
                         isSelected
                           ? "bg-black/20 text-primary-foreground"
                           : "bg-primary/15 text-primary"
@@ -805,7 +892,7 @@ function Index() {
               <button
                 type="button"
                 onClick={() => selectRegion("retirada")}
-                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition duration-200 ${
+                className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-bold transition-all duration-200 hover:scale-105 ${
                   selectedRegionName === "retirada"
                     ? "border-primary bg-electric text-primary-foreground shadow-sm"
                     : "border-border/80 bg-background/70 text-foreground hover:border-primary/70"
@@ -814,10 +901,10 @@ function Index() {
                 <Store className="h-3.5 w-3.5 shrink-0" />
                 <span>Retirada</span>
                 <span
-                  className={`rounded-md px-1.5 py-0.5 text-[11px] font-extrabold ${
+                  className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${
                     selectedRegionName === "retirada"
                       ? "bg-black/20 text-primary-foreground"
-                      : "bg-emerald-500/15 text-emerald-400"
+                      : "bg-emerald-500/15 text-emerald-500"
                   }`}
                 >
                   Grátis
@@ -828,22 +915,70 @@ function Index() {
         </div>
       </section>
 
+      {/* ============================================================ */}
+      {/* CARDÁPIO COM FILTRO DE CATEGORIAS, BUSCA E SOFT UI CARDS     */}
+      {/* ============================================================ */}
       <section id="cardapio" className="mx-auto max-w-6xl scroll-mt-24 px-5 pb-24">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <h2 className="text-2xl font-extrabold md:text-3xl">Cardápio</h2>
-          <span className="text-xs font-medium text-muted-foreground">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl text-foreground">
+              Cardápio de Bebidas
+            </h2>
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              Escolha suas bebidas favoritas, trincando de geladas e prontas para entrega.
+            </p>
+          </div>
+          <span className="rounded-full border border-border/80 bg-card/80 px-3 py-1 text-xs font-bold text-muted-foreground">
             {list.length} {list.length === 1 ? "item disponível" : "itens disponíveis"}
           </span>
         </div>
 
+        {/* Sugestões Rápidas de Busca Preditiva */}
+        <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            🔥 Mais buscados:
+          </span>
+          {PREDICTIVE_TAGS.map((tag) => (
+            <button
+              key={tag.label}
+              type="button"
+              onClick={() => {
+                if (tag.cat) {
+                  setCat(tag.cat);
+                  setSearch("");
+                } else if (tag.query) {
+                  setCat("Todos");
+                  setSearch(tag.query);
+                }
+                scrollToSection("cardapio");
+              }}
+              className="rounded-full border border-border/70 bg-card/70 px-2.5 py-1 text-[11px] font-semibold text-foreground transition-all duration-200 hover:border-primary/70 hover:bg-card hover:text-primary"
+            >
+              {tag.label}
+            </button>
+          ))}
+          {(search || cat !== "Todos") && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setCat("Todos");
+              }}
+              className="text-[11px] font-bold text-primary underline underline-offset-2 hover:opacity-80"
+            >
+              Limpar filtros
+            </button>
+          )}
+        </div>
+
         {/* Barra de Categorias com Setas e Barra de Arraste (Slider) */}
-        <div className="mt-6 space-y-2.5">
+        <div className="mt-5 space-y-2.5">
           <div className="relative flex items-center gap-2">
             <button
               type="button"
               onClick={() => scrollCategoriesBy(-260)}
               aria-label="Rolar categorias para a esquerda"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border/80 bg-card/90 text-foreground shadow-sm transition hover:border-primary hover:text-primary"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-border/80 bg-card/90 text-foreground shadow-sm transition-all duration-200 hover:border-primary hover:text-primary hover:scale-105"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -880,7 +1015,7 @@ function Index() {
                   variant="ghost"
                   key={name}
                   onClick={() => setCat(name)}
-                  className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition duration-200 ${
+                  className={`flex shrink-0 items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-bold transition-all duration-200 ${
                     cat === name
                       ? "border-primary bg-electric text-primary-foreground shadow-sm"
                       : "border-border/80 bg-card/90 hover:border-primary/70"
@@ -895,7 +1030,7 @@ function Index() {
               type="button"
               onClick={() => scrollCategoriesBy(260)}
               aria-label="Rolar categorias para a direita"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border/80 bg-card/90 text-foreground shadow-sm transition hover:border-primary hover:text-primary"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-border/80 bg-card/90 text-foreground shadow-sm transition-all duration-200 hover:border-primary hover:text-primary hover:scale-105"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -918,77 +1053,111 @@ function Index() {
           </div>
         </div>
 
-        <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {list.map((p) => {
-            const q = cart[p.id] ?? 0;
-            const stock = p.stock_quantity ?? 100;
-            const isOutOfStock = stock <= 0;
-            return (
-              <div
-                key={p.id}
-                className={`group relative flex flex-col rounded-2xl border bg-card/95 p-4 backdrop-blur-sm transition-all duration-300 ${
-                  isOutOfStock
-                    ? "border-border/60 opacity-75"
-                    : "border-border/80 hover:-translate-y-0.5 hover:border-primary/70 hover:shadow-xl hover:shadow-black/30"
-                }`}
-              >
-                {isOutOfStock && (
-                  <span className="absolute right-3 top-3 z-10 rounded-full bg-destructive/90 px-2.5 py-0.5 text-xs font-bold text-destructive-foreground shadow-sm">
-                    Indisponível
-                  </span>
-                )}
-                <ProductPhoto
-                  url={p.image_url}
-                  name={p.name}
-                  className={`aspect-square w-full ${isOutOfStock ? "grayscale-[40%]" : ""}`}
-                />
-                <h3 className="mt-4 font-sans text-base font-bold">{p.name}</h3>
-                <p className="text-sm text-muted-foreground">{p.description}</p>
-                <div className="mt-auto flex items-center justify-between pt-4">
-                  <span className="text-lg font-bold text-foreground">{brl(p.price)}</span>
-                  {isOutOfStock ? (
-                    <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-muted-foreground">
+        {/* Grid de Produtos com Soft UI e Micro-interações */}
+        {list.length === 0 ? (
+          <div className="mt-12 rounded-3xl border border-dashed border-border/80 bg-card/60 p-12 text-center backdrop-blur-md">
+            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-secondary/80 text-muted-foreground">
+              <Search className="h-8 w-8" />
+            </div>
+            <h3 className="mt-4 font-display text-lg font-extrabold text-foreground">
+              Nenhuma bebida encontrada
+            </h3>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
+              Não encontramos resultados para &ldquo;{search}&rdquo;. Tente buscar por outro termo ou
+              limpe os filtros.
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearch("");
+                setCat("Todos");
+              }}
+              className="mt-6 rounded-full font-bold"
+            >
+              Ver todas as bebidas
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+            {list.map((p) => {
+              const q = cart[p.id] ?? 0;
+              const stock = p.stock_quantity ?? 100;
+              const isOutOfStock = stock <= 0;
+              return (
+                <div
+                  key={p.id}
+                  className={`group relative flex flex-col rounded-3xl border bg-card/90 p-4 shadow-sm backdrop-blur-md transition-all duration-300 hover-lift ${
+                    isOutOfStock
+                      ? "border-border/60 opacity-75"
+                      : "border-border/80 hover:border-primary/70 hover:shadow-2xl hover:shadow-primary/5"
+                  }`}
+                >
+                  {isOutOfStock && (
+                    <span className="absolute right-3 top-3 z-10 rounded-full bg-destructive/90 px-2.5 py-0.5 text-xs font-bold text-destructive-foreground shadow-sm">
                       Indisponível
                     </span>
-                  ) : q === 0 ? (
-                    <Button
-                      variant="ghost"
-                      onClick={() => change(p.id, 1)}
-                      aria-label={`Adicionar ${p.name}`}
-                      className="grid h-9 w-9 place-items-center rounded-full bg-electric text-primary-foreground shadow-sm transition hover:scale-105"
-                    >
-                      <Plus className="h-5 w-5" />
-                    </Button>
-                  ) : (
-                    <div className="flex items-center gap-2 rounded-full bg-secondary px-1">
-                      <Button
-                        variant="ghost"
-                        onClick={() => change(p.id, -1)}
-                        aria-label="Remover"
-                        className="grid h-8 w-8 place-items-center"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </Button>
-                      <span className="w-4 text-center font-bold">{q}</span>
+                  )}
+                  <div className="relative overflow-hidden rounded-2xl bg-secondary/20">
+                    <ProductPhoto
+                      url={p.image_url}
+                      name={p.name}
+                      className={`aspect-square w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 ${
+                        isOutOfStock ? "grayscale-[40%]" : ""
+                      }`}
+                    />
+                  </div>
+                  <h3 className="mt-4 font-sans text-base font-bold text-foreground transition-colors group-hover:text-primary">
+                    {p.name}
+                  </h3>
+                  <p className="text-sm text-muted-foreground line-clamp-2">{p.description}</p>
+                  <div className="mt-auto flex items-center justify-between pt-4">
+                    <span className="text-lg font-extrabold text-foreground">{brl(p.price)}</span>
+                    {isOutOfStock ? (
+                      <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-muted-foreground">
+                        Indisponível
+                      </span>
+                    ) : q === 0 ? (
                       <Button
                         variant="ghost"
                         onClick={() => change(p.id, 1)}
-                        aria-label="Adicionar"
-                        className="grid h-8 w-8 place-items-center text-primary"
+                        aria-label={`Adicionar ${p.name}`}
+                        className="grid h-9 w-9 place-items-center rounded-full bg-electric text-primary-foreground shadow-sm transition-all duration-200 hover:scale-110 active:scale-95"
                       >
-                        <Plus className="h-4 w-4" />
+                        <Plus className="h-5 w-5" />
                       </Button>
-                    </div>
-                  )}
+                    ) : (
+                      <div className="flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary/80 p-0.5 shadow-inner">
+                        <Button
+                          variant="ghost"
+                          onClick={() => change(p.id, -1)}
+                          aria-label="Remover"
+                          className="grid h-8 w-8 place-items-center rounded-full transition hover:bg-background/80"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </Button>
+                        <span className="w-5 text-center text-sm font-extrabold">{q}</span>
+                        <Button
+                          variant="ghost"
+                          onClick={() => change(p.id, 1)}
+                          aria-label="Adicionar"
+                          className="grid h-8 w-8 place-items-center rounded-full text-primary transition hover:bg-background/80"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
-      {/* Rodapé Moderno com Logo, Sobre Nós, WhatsApp e Instagram */}
-      <footer id="sobre" className="scroll-mt-20 border-t border-border/70 bg-card/60 backdrop-blur-md">
+      {/* ============================================================ */}
+      {/* RODAPÉ MODERNO COM LOGO, SOBRE NÓS, WHATSAPP E INSTAGRAM     */}
+      {/* ============================================================ */}
+      <footer id="sobre" className="scroll-mt-20 border-t border-border/70 bg-card/60 backdrop-blur-xl">
         <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-3">
           {/* Coluna 1: Logo & Identidade */}
           <div className="space-y-4">
@@ -998,7 +1167,7 @@ function Index() {
               title="Voltar ao topo do site"
               className="inline-flex items-center gap-3 transition hover:opacity-90"
             >
-              <span className="grid h-12 w-12 place-items-center rounded-full border-2 border-primary bg-bolt font-display text-xl text-foreground shadow-glow">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl border-2 border-primary bg-bolt font-display text-xl text-foreground shadow-glow">
                 W
               </span>
               <div>
@@ -1052,7 +1221,7 @@ function Index() {
                 href={`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent("Olá! Vim pelo site da Willian Adega Elétrica.")}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-3 rounded-xl border border-border/80 bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition hover:border-[#25D366] hover:text-[#25D366]"
+                className="inline-flex items-center gap-3 rounded-2xl border border-border/80 bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition-all duration-200 hover:border-[#25D366] hover:text-[#25D366] hover:scale-[1.02]"
               >
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#25D366]/15 text-[#25D366]">
                   <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
@@ -1071,7 +1240,7 @@ function Index() {
                 href={INSTAGRAM_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-3 rounded-xl border border-border/80 bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition hover:border-pink-500 hover:text-pink-400"
+                className="inline-flex items-center gap-3 rounded-2xl border border-border/80 bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition-all duration-200 hover:border-pink-500 hover:text-pink-400 hover:scale-[1.02]"
               >
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-tr from-[#f09433]/20 via-[#dc2743]/20 to-[#bc1888]/20 text-pink-400">
                   <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
@@ -1095,63 +1264,85 @@ function Index() {
         </div>
       </footer>
 
+      {/* Drawer / Carrinho Lateral com Glassmorphism e Soft UI */}
       {open && (
         <div
-          className="fixed inset-0 z-40 flex justify-end bg-background/70 backdrop-blur-sm"
+          className="fixed inset-0 z-40 flex justify-end bg-background/70 backdrop-blur-md animate-in fade-in"
           onClick={() => setOpen(false)}
         >
           <aside
-            className="flex h-full w-full max-w-sm flex-col border-l bg-card p-6"
+            className="flex h-full w-full max-w-sm flex-col border-l border-border/80 bg-card/95 p-6 shadow-2xl backdrop-blur-xl animate-in slide-in-from-right"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-extrabold">Seu pedido</h2>
-              <Button variant="ghost" onClick={() => setOpen(false)} aria-label="Fechar">
-                <X />
+              <h2 className="font-display text-xl font-extrabold text-foreground">Seu Pedido</h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setOpen(false)}
+                aria-label="Fechar carrinho"
+                className="rounded-full"
+              >
+                <X className="h-5 w-5" />
               </Button>
             </div>
             <div className="mt-6 flex-1 space-y-4 overflow-y-auto">
               {items.length === 0 && (
-                <p className="text-muted-foreground">Seu carrinho está vazio.</p>
+                <div className="py-12 text-center">
+                  <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary text-muted-foreground">
+                    <ShoppingCart className="h-6 w-6" />
+                  </div>
+                  <p className="mt-3 text-sm text-muted-foreground">Seu carrinho está vazio.</p>
+                </div>
               )}
               {items.map((i) => (
-                <div key={i.id} className="flex items-center justify-between gap-3">
-                  <ProductPhoto url={i.image_url} name={i.name} className="h-12 w-12" />
+                <div
+                  key={i.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-background/60 p-2.5"
+                >
+                  <ProductPhoto url={i.image_url} name={i.name} className="h-12 w-12 rounded-xl" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{i.name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {brl(i.price)} · {i.description}
+                    <p className="text-sm font-bold truncate text-foreground">{i.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {brl(i.price)} {i.description ? `· ${i.description}` : ""}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 rounded-full bg-secondary px-1">
+                  <div className="flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary/80 p-0.5">
                     <Button
                       variant="ghost"
                       onClick={() => change(i.id, -1)}
-                      className="grid h-7 w-7 place-items-center"
+                      className="grid h-7 w-7 place-items-center rounded-full"
+                      aria-label="Diminuir"
                     >
-                      <Minus className="h-4 w-4" />
+                      <Minus className="h-3.5 w-3.5" />
                     </Button>
-                    <span className="font-bold">{i.qty}</span>
+                    <span className="w-4 text-center text-xs font-extrabold">{i.qty}</span>
                     <Button
                       variant="ghost"
                       onClick={() => change(i.id, 1)}
-                      className="grid h-7 w-7 place-items-center text-primary"
+                      className="grid h-7 w-7 place-items-center rounded-full text-primary"
+                      aria-label="Aumentar"
                     >
-                      <Plus className="h-4 w-4" />
+                      <Plus className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
               ))}
               {suggestions.length > 0 && (
-                <section className="border-t pt-4">
-                  <h3 className="mb-3 font-bold">Combina com sua escolha</h3>
-                  <div className="space-y-3">
+                <section className="border-t border-border/60 pt-4">
+                  <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Combina com sua escolha
+                  </h3>
+                  <div className="space-y-2.5">
                     {suggestions.map((p) => (
-                      <div key={p.id} className="flex items-center gap-3">
-                        <ProductPhoto url={p.image_url} name={p.name} className="h-12 w-12" />
+                      <div
+                        key={p.id}
+                        className="flex items-center gap-3 rounded-2xl border border-border/60 bg-background/50 p-2"
+                      >
+                        <ProductPhoto url={p.image_url} name={p.name} className="h-10 w-10 rounded-xl" />
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold">{p.name}</p>
-                          <p className="text-sm text-muted-foreground">{brl(p.price)}</p>
+                          <p className="text-xs font-bold truncate text-foreground">{p.name}</p>
+                          <p className="text-[11px] font-extrabold text-primary">{brl(p.price)}</p>
                         </div>
                         <Button
                           variant="outline"
@@ -1159,8 +1350,9 @@ function Index() {
                           aria-label={`Adicionar ao carrinho ${p.name}`}
                           title="Adicionar ao carrinho"
                           onClick={() => change(p.id, 1)}
+                          className="h-8 w-8 rounded-full border-border/70"
                         >
-                          <Plus />
+                          <Plus className="h-4 w-4" />
                         </Button>
                       </div>
                     ))}
@@ -1168,9 +1360,9 @@ function Index() {
                 </section>
               )}
             </div>
-            <div className="space-y-3 border-t pt-4">
+            <div className="space-y-3 border-t border-border/80 pt-4">
               {/* Seletor de Região / Frete no Carrinho */}
-              <div className="rounded-xl border border-border/70 bg-background/60 p-3 space-y-2">
+              <div className="rounded-2xl border border-border/70 bg-background/60 p-3 space-y-2">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   Região de Entrega (Frete)
                 </label>
@@ -1183,7 +1375,7 @@ function Index() {
                     );
                     selectRegion(val, found);
                   }}
-                  className="h-9 w-full rounded-lg border border-border bg-card px-2.5 text-xs font-bold text-foreground outline-none focus:border-primary"
+                  className="h-9 w-full rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-foreground outline-none focus:border-primary"
                 >
                   {shippingRates.map((rate) => (
                     <option key={rate.id} value={rate.name}>
@@ -1208,7 +1400,7 @@ function Index() {
 
               <div className="flex justify-between text-lg font-bold">
                 <span>Total</span>
-                <span className="text-primary">{brl(totalWithFreight)}</span>
+                <span className="font-extrabold text-primary">{brl(totalWithFreight)}</span>
               </div>
               <Button
                 disabled={!items.length || pending}
@@ -1216,7 +1408,7 @@ function Index() {
                   setOpen(false);
                   navigate({ to: "/entrar" });
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-electric py-3.5 font-bold text-primary-foreground shadow-glow disabled:opacity-40"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-electric py-3.5 font-bold text-primary-foreground shadow-glow transition-all duration-200 hover:scale-[1.02] active:scale-98 disabled:opacity-40"
               >
                 <ShoppingBag className="h-5 w-5" /> Finalizar no Site
               </Button>
@@ -1224,7 +1416,7 @@ function Index() {
                 variant="outline"
                 disabled={!items.length || pending}
                 onClick={handleWhatsAppCheckout}
-                className="flex w-full items-center justify-center gap-2 rounded-full border-green-600/40 font-bold text-green-500 hover:bg-green-600/10 hover:text-green-400"
+                className="flex w-full items-center justify-center gap-2 rounded-full border-green-600/40 font-bold text-green-500 transition-all duration-200 hover:bg-green-600/10 hover:text-green-400"
               >
                 Finalizar no WhatsApp
               </Button>

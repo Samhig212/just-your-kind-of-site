@@ -30,6 +30,7 @@ import { ProductPhoto } from "@/components/product-photo";
 import { AgeGateModal } from "@/components/age-gate-modal";
 import { AccountModal } from "@/components/account-modal";
 import { FloatingSocialButtons } from "@/components/floating-social-buttons";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   listProducts,
   listShippingRates,
@@ -661,7 +662,8 @@ function EntrarPage() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <ThemeToggle />
             {userEmail && (
               <button
                 type="button"

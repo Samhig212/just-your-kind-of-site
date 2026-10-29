@@ -73,6 +73,7 @@ import {
 } from "@/lib/pdv.functions";
 import { setOrderStatus } from "@/lib/store.functions";
 import { WHATSAPP_PHONE } from "@/lib/cart";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 type Payment = "Dinheiro" | "Pix" | "Cartão de crédito" | "Cartão de débito";
 
@@ -435,6 +436,9 @@ function Pdv() {
                 </span>
               )}
             </button>
+
+            {/* Alternância de Modo Claro / Escuro */}
+            <ThemeToggle />
 
             {/* MENU ESTILO FILTRO COM TODAS AS TAREFAS DA BARRA FIXA */}
             <DropdownMenu>
