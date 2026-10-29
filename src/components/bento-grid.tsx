@@ -166,3 +166,4 @@ export function BentoGrid({ onSelectRegion }: BentoGridProps) {
     </section>
   );
 }
+

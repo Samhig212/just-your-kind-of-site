@@ -35,3 +35,4 @@ export function ThemeToggle({ className, variant = "ghost" }: ThemeToggleProps) 
     </Button>
   );
 }
+
