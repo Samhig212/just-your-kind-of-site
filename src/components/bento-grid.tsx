@@ -1,4 +1,5 @@
-import { Zap, Snowflake, CreditCard, ShieldCheck, MessageCircle, Star, Sparkles, MapPin } from "lucide-react";
+import { Zap, Snowflake, CreditCard, ShieldCheck, MessageCircle, Star, Sparkles, MapPin, ExternalLink } from "lucide-react";
+import { STORE_ADDRESS, STORE_MAPS_URL } from "@/lib/cart";
 
 interface BentoGridProps {
   onSelectRegion?: (name: string) => void;
@@ -45,6 +46,19 @@ export function BentoGrid({ onSelectRegion }: BentoGridProps) {
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
               Nossa equipe de entregadores opera em pontos estratégicos para garantir o menor tempo de espera com bebida estalando de gelada.
             </p>
+            <div className="mt-3">
+              <a
+                href={STORE_MAPS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+                title="Abrir rota no Google Maps"
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                <span>Base de Saída: {STORE_ADDRESS} · Marsilac</span>
+                <ExternalLink className="h-3 w-3 opacity-70" />
+              </a>
+            </div>
           </div>
 
           {/* Regiões atendidas com pílulas interativas */}

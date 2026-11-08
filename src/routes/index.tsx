@@ -12,7 +12,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Sparkles,
-  Command,
+  ExternalLink,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -58,6 +58,9 @@ import {
   WHATSAPP_PHONE,
   WHATSAPP_DISPLAY,
   INSTAGRAM_URL,
+  INSTAGRAM_HANDLE,
+  STORE_ADDRESS,
+  STORE_MAPS_URL,
   getCustomerSession,
   saveCustomerSession,
   clearCustomerSession,
@@ -66,7 +69,6 @@ import { AgeGateModal } from "@/components/age-gate-modal";
 import { AuthGateModal } from "@/components/auth-gate-modal";
 import { AccountModal } from "@/components/account-modal";
 import { FloatingSocialButtons } from "@/components/floating-social-buttons";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { BentoGrid } from "@/components/bento-grid";
 
 const productsQueryOptions = queryOptions({
@@ -86,13 +88,13 @@ const shippingRatesQueryOptions = queryOptions({
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Willian Adega Elétrica — Bebida gelada na sua porta" },
+      { title: "Willian Adega Elétrica — Sede de quê? A gente resolve agora." },
       {
         name: "description",
         content:
           "Cervejas, destilados, energéticos e gelo entregues rapidinho. Peça pelo site da Willian Adega Elétrica.",
       },
-      { property: "og:title", content: "Willian Adega Elétrica — Bebida gelada na sua porta" },
+      { property: "og:title", content: "Willian Adega Elétrica — Sede de quê? A gente resolve agora." },
       {
         property: "og:description",
         content: "Cervejas, destilados, energéticos e gelo entregues rapidinho.",
@@ -514,9 +516,6 @@ function Index() {
 
   const actions = (
     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-      {/* Botão de Alternância de Tema Claro / Escuro */}
-      <ThemeToggle />
-
       {userEmail ? (
         <div className="flex items-center gap-2">
           <button
@@ -731,11 +730,7 @@ function Index() {
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
-              ) : (
-                <span className="hidden items-center gap-0.5 rounded border border-border/60 bg-muted/60 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground lg:inline-flex">
-                  <Command className="h-2.5 w-2.5" /> K
-                </span>
-              )}
+              ) : null}
             </label>
           </div>
 
@@ -753,7 +748,7 @@ function Index() {
           </div>
 
           <h1 className="mt-5 font-display text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl md:text-6xl text-foreground">
-            Bebida <span className="text-electric">trincando</span> na sua porta.
+            Sede de quê? <span className="text-electric">A gente resolve agora.</span>
           </h1>
           <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
             Cervejas geladas, destilados, combos, energéticos e gelo. Escolha seus itens, adicione ao
@@ -767,8 +762,17 @@ function Index() {
               <ShoppingBag className="h-4 w-4" /> Ver Cardápio
             </a>
             <span className="flex items-center gap-2 px-2 text-xs sm:text-sm font-medium text-muted-foreground">
-              <MapPin className="h-4 w-4 text-primary" /> Aberto todos os dias, 10h às 2h
+              <Clock className="h-4 w-4 text-primary" /> Aberto todos os dias, 10h às 2h
             </span>
+            <a
+              href={STORE_MAPS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-2 text-xs sm:text-sm font-medium text-muted-foreground transition hover:text-primary"
+              title="Ver localização da adega no Google Maps"
+            >
+              <MapPin className="h-4 w-4 text-primary" /> {STORE_ADDRESS} · Marsilac
+            </a>
           </div>
         </div>
 
@@ -999,10 +1003,10 @@ function Index() {
       </section>
 
       {/* ============================================================ */}
-      {/* RODAPÉ MODERNO COM LOGO, SOBRE NÓS, WHATSAPP E INSTAGRAM     */}
+      {/* RODAPÉ MODERNO COM LOGO, SOBRE NÓS, MAPA, WHATSAPP E INSTAGRAM */}
       {/* ============================================================ */}
       <footer id="sobre" className="scroll-mt-20 border-t border-border/70 bg-card/60 backdrop-blur-xl">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-3">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-4">
           {/* Coluna 1: Logo & Identidade */}
           <div className="space-y-4">
             <Link
@@ -1019,7 +1023,7 @@ function Index() {
                   WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  Bebida gelada na sua porta
+                  Sede de quê? A gente resolve agora.
                 </span>
               </div>
             </Link>
@@ -1036,7 +1040,7 @@ function Index() {
             </button>
           </div>
 
-          {/* Coluna 2: Sobre Nós */}
+          {/* Coluna 2: Sobre Nós & Horários */}
           <div className="space-y-3">
             <h3 className="font-display text-base font-extrabold uppercase tracking-wider text-foreground">
               Sobre Nós
@@ -1046,13 +1050,41 @@ function Index() {
               levar as melhores bebidas sempre trincando de geladas direto até você, com rapidez,
               preço justo e variedade completa para o seu momento.
             </p>
-            <p className="text-xs text-muted-foreground/80">
+            <p className="text-xs text-muted-foreground/90 font-medium">
               <Clock className="mr-1 inline h-3.5 w-3.5 text-primary" />
               Aberto todos os dias, das 10h às 02h.
             </p>
           </div>
 
-          {/* Coluna 3: Contato (WhatsApp & Instagram) */}
+          {/* Coluna 3: Local de Entrega & Mapa */}
+          <div className="space-y-3">
+            <h3 className="font-display text-base font-extrabold uppercase tracking-wider text-foreground">
+              Localização & Retirada
+            </h3>
+            <div className="space-y-1 text-sm text-muted-foreground">
+              <p className="font-bold text-foreground flex items-center gap-1.5">
+                <MapPin className="h-4 w-4 text-primary shrink-0" />
+                <span>{STORE_ADDRESS}</span>
+              </p>
+              <p className="text-xs pl-5.5">Marsilac, São Paulo - SP</p>
+              <p className="text-xs pl-5.5">CEP: 04895-260</p>
+            </div>
+            <div className="pt-1">
+              <a
+                href={STORE_MAPS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group inline-flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3.5 py-2 text-xs font-bold text-primary transition hover:bg-primary/20 hover:border-primary"
+                title="Abrir no Google Maps"
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                <span>Abrir no Google Maps</span>
+                <ExternalLink className="h-3 w-3 opacity-70 group-hover:opacity-100" />
+              </a>
+            </div>
+          </div>
+
+          {/* Coluna 4: Contato (WhatsApp & Instagram) */}
           <div className="space-y-3">
             <h3 className="font-display text-base font-extrabold uppercase tracking-wider text-foreground">
               Fale Conosco & Redes
@@ -1095,7 +1127,7 @@ function Index() {
                   <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Instagram
                   </span>
-                  <span>@hamster.81461520</span>
+                  <span>{INSTAGRAM_HANDLE}</span>
                 </div>
               </a>
             </div>
@@ -1103,7 +1135,7 @@ function Index() {
         </div>
 
         <div className="border-t border-border/50 py-5 text-center text-xs text-muted-foreground">
-          © {new Date().getFullYear()} Willian Adega Elétrica · Venda proibida para menores de 18
+          © {new Date().getFullYear()} Willian Adega Elétrica · {STORE_ADDRESS}, Marsilac · Venda proibida para menores de 18
           anos · Beba com moderação
         </div>
       </footer>

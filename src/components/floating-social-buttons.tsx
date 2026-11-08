@@ -1,5 +1,5 @@
 import { MessageCircle } from "lucide-react";
-import { WHATSAPP_PHONE, INSTAGRAM_URL } from "@/lib/cart";
+import { WHATSAPP_PHONE, INSTAGRAM_URL, INSTAGRAM_HANDLE } from "@/lib/cart";
 
 function InstagramIcon() {
   return (
@@ -35,7 +35,7 @@ export function FloatingSocialButtons() {
       >
         <InstagramIcon />
         <span className="pointer-events-none absolute left-14 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1 text-xs font-bold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
-          Instagram @hamster.81461520
+          Instagram {INSTAGRAM_HANDLE}
         </span>
       </a>
 

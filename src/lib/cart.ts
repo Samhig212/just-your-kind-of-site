@@ -2,7 +2,11 @@ import type { DeliveryInfo } from "./store-rules";
 
 export const WHATSAPP_PHONE = "5511933751995";
 export const WHATSAPP_DISPLAY = "(11) 93375-1995";
-export const INSTAGRAM_URL = "https://www.instagram.com/hamster.81461520?rpxt=MXF0NXdqcjF4Zjk1dA==";
+export const INSTAGRAM_URL = "https://www.instagram.com/adega_eletrica?utm_source=ig_web_button_share_sheet&psln=ZDNlZDc0MzIxNw==";
+export const INSTAGRAM_HANDLE = "@adega_eletrica";
+export const STORE_ADDRESS = "Rua Coleirinha 65A";
+export const STORE_MAPS_URL =
+  "https://www.google.com/maps/place/Marsilac,+S%C3%A3o+Paulo+-+SP,+04895-260/@-23.8672385,-46.7136089,17z/data=!3m1!4b1!4m6!3m5!1s0x94ce364c84048843:0x2493e684528724f3!8m2!3d-23.8677123!4d-46.7109133!16s%2Fg%2F1tfgkycn?entry=ttu&g_ep=EgoyMDI2MTEwNC4wIKXMDSoASAFQAw%3D%3D";
 
 export type CustomerSession = {
   isLoggedIn: boolean;
@@ -26,6 +30,7 @@ export type CustomerProfile = {
   name: string;
   phone: string;
   email: string;
+  document?: string;
   mode: "entrega" | "retirada";
   regionId: string;
   regionName: string;
@@ -45,6 +50,7 @@ const DEFAULT_PROFILE: CustomerProfile = {
   name: "",
   phone: "",
   email: "",
+  document: "",
   mode: "entrega",
   regionId: "",
   regionName: "Vargem Grande",
@@ -231,4 +237,18 @@ export function formatCep(val: string): string {
   const digits = val.replace(/\D/g, "").slice(0, 8);
   if (digits.length <= 5) return digits;
   return `${digits.slice(0, 5)}-${digits.slice(5, 8)}`;
+}
+
+export function formatCpfCnpj(val: string): string {
+  const digits = val.replace(/\D/g, "").slice(0, 14);
+  if (digits.length <= 11) {
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+    if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+  } else {
+    if (digits.length <= 12)
+      return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8)}`;
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+  }
 }
