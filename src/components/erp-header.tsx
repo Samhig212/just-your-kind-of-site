@@ -78,3 +78,4 @@ export function ErpHeader({ salesTotal = 0, operatorName = "Operador" }: ErpHead
     </header>
   );
 }
+

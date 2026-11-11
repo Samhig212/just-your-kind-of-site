@@ -168,3 +168,4 @@ export function ErpSidebar({ collapsed: controlledCollapsed, onToggleCollapse }:
     </aside>
   );
 }
+
