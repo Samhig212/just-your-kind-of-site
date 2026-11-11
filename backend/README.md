@@ -56,3 +56,4 @@ Este módulo fornece a API REST do back-end para o sistema PDV da Adega Elétric
 - `POST /api/clientes`: Cadastro rápido de clientes no PDV.
 - `POST /api/vendas`: Registro de venda com transação atômica ACID (validação de estoque, dedução e rollback automático caso falte estoque).
 - `GET /api/clientes/<id>/relatorio-mensal`: Relatório mensal de compras, total gasto e lista detalhada de pedidos do cliente.
+
