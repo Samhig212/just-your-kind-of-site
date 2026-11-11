@@ -1,0 +1,342 @@
+import os
+from datetime import datetime, date
+from decimal import Decimal
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+from config import Config
+from models import db, Cliente, Produto, Venda, ItemVenda, SessaoCaixa
+
+def create_app():
+    app = Flask(__name__)
+    app.config.from_object(Config)
+
+    # Habilita CORS para permitir integração com o React (Vite / TanStack Start)
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": "*"}},
+        supports_credentials=True,
+        allow_headers=["Content-Type", "Authorization", "Accept"],
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    )
+
+    db.init_app(app)
+
+    with app.app_context():
+        # Cria todas as tabelas no MySQL se não existirem (InnoDB, utf8mb4)
+        db.create_all()
+
+    # =========================================================================
+    # ENDPOINTS DE SAÚDE E DIAGNÓSTICO
+    # =========================================================================
+    @app.route("/api/health", methods=["GET"])
+    def health():
+        try:
+            # Testa conexão com MySQL
+            db.session.execute(db.text("SELECT 1"))
+            return jsonify({
+                "status": "online",
+                "database": "MySQL (InnoDB)",
+                "timestamp": datetime.utcnow().isoformat()
+            }), 200
+        except Exception as e:
+            return jsonify({
+                "status": "erro",
+                "detalhes": str(e)
+            }), 500
+
+    # =========================================================================
+    # 1. GET /api/produtos: LISTAGEM DE PRODUTOS ATIVOS
+    # =========================================================================
+    @app.route("/api/produtos", methods=["GET"])
+    def listar_produtos():
+        try:
+            categoria = request.args.get("categoria")
+            busca = request.args.get("busca")
+
+            query = Produto.query.filter_by(ativo=True)
+            if categoria and categoria != "Todos":
+                query = query.filter_by(categoria=categoria)
+            if busca:
+                termo = f"%{busca.strip()}%"
+                query = query.filter(
+                    (Produto.nome.ilike(termo)) |
+                    (Produto.codigo_barras.ilike(termo)) |
+                    (Produto.categoria.ilike(termo))
+                )
+
+            produtos = query.order_by(Produto.categoria, Produto.nome).all()
+            return jsonify([p.to_dict() for p in produtos]), 200
+        except Exception as e:
+            return jsonify({"erro": "Falha ao listar produtos", "detalhes": str(e)}), 500
+
+    # =========================================================================
+    # 2. CLIENTES: GET (Busca/Autocomplete) e POST (Cadastro Rápido)
+    # =========================================================================
+    @app.route("/api/clientes", methods=["GET"])
+    def listar_ou_buscar_clientes():
+        try:
+            termo = request.args.get("q", "").strip()
+            if termo:
+                filtro = f"%{termo}%"
+                clientes = Cliente.query.filter(
+                    (Cliente.nome.ilike(filtro)) |
+                    (Cliente.telefone.ilike(filtro)) |
+                    (Cliente.cpf.ilike(filtro)) |
+                    (Cliente.email.ilike(filtro))
+                ).limit(20).all()
+            else:
+                clientes = Cliente.query.order_by(Cliente.id.desc()).limit(50).all()
+
+            return jsonify([c.to_dict() for c in clientes]), 200
+        except Exception as e:
+            return jsonify({"erro": "Falha ao buscar clientes", "detalhes": str(e)}), 500
+
+    @app.route("/api/clientes", methods=["POST"])
+    def cadastrar_cliente():
+        try:
+            dados = request.get_json() or {}
+            nome = dados.get("nome", "").strip()
+
+            if not nome:
+                return jsonify({"erro": "O campo 'nome' é obrigatório."}), 400
+
+            email = dados.get("email", "").strip() or None
+            telefone = dados.get("telefone", "").strip() or None
+            cpf = dados.get("cpf", "").strip() or None
+
+            # Validações de unicidade
+            if email and Cliente.query.filter_by(email=email).first():
+                return jsonify({"erro": f"Já existe um cliente cadastrado com o e-mail '{email}'."}), 409
+            if cpf and Cliente.query.filter_by(cpf=cpf).first():
+                return jsonify({"erro": f"Já existe um cliente cadastrado com o CPF '{cpf}'."}), 409
+
+            novo_cliente = Cliente(
+                nome=nome,
+                email=email,
+                telefone=telefone,
+                cpf=cpf,
+                criado_em=datetime.utcnow()
+            )
+            db.session.add(novo_cliente)
+            db.session.commit()
+
+            return jsonify({
+                "mensagem": "Cliente cadastrado com sucesso!",
+                "cliente": novo_cliente.to_dict()
+            }), 201
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({"erro": "Falha ao cadastrar cliente", "detalhes": str(e)}), 500
+
+    # =========================================================================
+    # 3. POST /api/vendas: TRANSAÇÃO ATÔMICA ACID (COM BAIXA DE ESTOQUE)
+    # =========================================================================
+    @app.route("/api/vendas", methods=["POST"])
+    def registrar_venda():
+        """
+        Payload esperado:
+        {
+            "cliente_id": 1, // ou null para venda anônima
+            "tipo_venda": "balcao_pdv", // 'balcao_pdv' ou 'site_retirada'
+            "forma_pagamento": "pix", // 'dinheiro', 'pix', 'debito', 'credito'
+            "subtotal": 50.00,
+            "taxa_entrega": 0.00,
+            "total": 50.00,
+            "itens": [
+                { "produto_id": 10, "quantidade": 2, "preco_unitario": 25.00 }
+            ]
+        }
+        """
+        dados = request.get_json() or {}
+        itens_dados = dados.get("itens", [])
+
+        if not itens_dados or len(itens_dados) == 0:
+            return jsonify({"erro": "A venda deve conter pelo menos 1 item."}), 400
+
+        forma_pagamento = dados.get("forma_pagamento", "dinheiro")
+        tipo_venda = dados.get("tipo_venda", "balcao_pdv")
+        cliente_id = dados.get("cliente_id")
+
+        if cliente_id:
+            cliente = Cliente.query.get(cliente_id)
+            if not cliente:
+                cliente_id = None  # Evita erro de integridade se id não existir
+
+        try:
+            subtotal = Decimal(str(dados.get("subtotal", 0)))
+            taxa_entrega = Decimal(str(dados.get("taxa_entrega", 0)))
+            total = Decimal(str(dados.get("total", subtotal + taxa_entrega)))
+        except Exception:
+            return jsonify({"erro": "Valores numéricos de subtotal ou total inválidos."}), 400
+
+        # Início da Transação Atômica ACID
+        try:
+            nova_venda = Venda(
+                cliente_id=cliente_id,
+                tipo_venda=tipo_venda,
+                status_venda="concluida",
+                forma_pagamento=forma_pagamento,
+                subtotal=subtotal,
+                taxa_entrega=taxa_entrega,
+                valor_total=total,
+                data_venda=datetime.utcnow()
+            )
+            db.session.add(nova_venda)
+            db.session.flush()  # Obtém nova_venda.id sem efetivar commit
+
+            total_itens_calculado = Decimal("0.00")
+
+            # Validação rigorosa de estoque para cada item
+            for item in itens_dados:
+                p_id = item.get("produto_id")
+                qtd = int(item.get("quantidade", 0))
+
+                if qtd <= 0:
+                    db.session.rollback()
+                    return jsonify({"erro": f"Quantidade inválida para o produto ID {p_id}."}), 400
+
+                # Busca produto com bloqueio de linha se suportado (lock for update)
+                produto = Produto.query.filter_by(id=p_id).with_for_update().first()
+                if not produto:
+                    db.session.rollback()
+                    return jsonify({"erro": f"Produto com ID {p_id} não encontrado."}), 404
+
+                # REGRA CRÍTICA: Se faltar estoque em algum item -> Rollback imediato e 400
+                if produto.estoque_atual < qtd:
+                    db.session.rollback()
+                    return jsonify({
+                        "erro": "Estoque insuficiente para conclusão da venda.",
+                        "produto": produto.nome,
+                        "produto_id": produto.id,
+                        "disponivel": produto.estoque_atual,
+                        "solicitado": qtd
+                    }), 400
+
+                # Deduz estoque atual
+                produto.estoque_atual -= qtd
+
+                preco_unitario = Decimal(str(item.get("preco_unitario", produto.preco_venda)))
+                total_item = preco_unitario * qtd
+                total_itens_calculado += total_item
+
+                item_venda = ItemVenda(
+                    venda_id=nova_venda.id,
+                    produto_id=produto.id,
+                    quantidade=qtd,
+                    preco_unitario=preco_unitario,
+                    total_item=total_item
+                )
+                db.session.add(item_venda)
+
+            # Se subtotal enviado for 0 ou divergente, sincroniza com cálculo dos itens
+            if nova_venda.subtotal == 0:
+                nova_venda.subtotal = total_itens_calculado
+                nova_venda.valor_total = total_itens_calculado + nova_venda.taxa_entrega
+
+            # Commit de toda a transação ACID
+            db.session.commit()
+
+            return jsonify({
+                "mensagem": "Venda realizada e registrada com sucesso!",
+                "venda_id": nova_venda.id,
+                "valor_total": float(nova_venda.valor_total),
+                "itens_qtd": len(itens_dados),
+                "venda": nova_venda.to_dict()
+            }), 201
+
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({
+                "erro": "Erro durante a transação de venda. Rollback executado.",
+                "detalhes": str(e)
+            }), 500
+
+    # =========================================================================
+    # 4. GET /api/clientes/<id>/relatorio-mensal: RELATÓRIO MENSAL POR CLIENTE
+    # =========================================================================
+    @app.route("/api/clientes/<int:cliente_id>/relatorio-mensal", methods=["GET"])
+    def relatorio_mensal_cliente(cliente_id):
+        try:
+            cliente = Cliente.query.get(cliente_id)
+            if not cliente:
+                return jsonify({"erro": f"Cliente #{cliente_id} não encontrado."}), 404
+
+            # Mês e ano correntes como padrão (ou informados via query param)
+            hoje = date.today()
+            mes = int(request.args.get("mes", hoje.month))
+            ano = int(request.args.get("ano", hoje.year))
+
+            # Filtra todas as vendas concluídas do cliente no mês e ano especificados
+            vendas = Venda.query.filter(
+                Venda.cliente_id == cliente_id,
+                Venda.status_venda == "concluida",
+                db.extract("month", Venda.data_venda) == mes,
+                db.extract("year", Venda.data_venda) == ano
+            ).order_by(Venda.data_venda.desc()).all()
+
+            total_gasto = sum(float(v.valor_total) for v in vendas)
+            quantidade_pedidos = len(vendas)
+
+            pedidos_detalhados = [v.to_dict(include_itens=True) for v in vendas]
+
+            return jsonify({
+                "cliente": cliente.to_dict(),
+                "mes": mes,
+                "ano": ano,
+                "total_gasto": round(total_gasto, 2),
+                "total_gasto_formatado": f"R$ {total_gasto:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
+                "quantidade_pedidos": quantidade_pedidos,
+                "pedidos": pedidos_detalhados
+            }), 200
+
+        except Exception as e:
+            return jsonify({
+                "erro": "Falha ao gerar relatório mensal do cliente",
+                "detalhes": str(e)
+            }), 500
+
+    # =========================================================================
+    # ENDPOINTS ADICIONAIS: HISTÓRICO DE VENDAS DO DIA E SESSÕES DE CAIXA
+    # =========================================================================
+    @app.route("/api/vendas", methods=["GET"])
+    def listar_vendas():
+        try:
+            limite = int(request.args.get("limit", 100))
+            data_filtro = request.args.get("data")  # 'YYYY-MM-DD'
+
+            query = Venda.query
+            if data_filtro:
+                dt = datetime.strptime(data_filtro, "%Y-%m-%d").date()
+                query = query.filter(db.func.date(Venda.data_venda) == dt)
+
+            vendas = query.order_by(Venda.data_venda.desc()).limit(limite).all()
+            return jsonify([v.to_dict(include_itens=True) for v in vendas]), 200
+        except Exception as e:
+            return jsonify({"erro": "Falha ao listar vendas", "detalhes": str(e)}), 500
+
+    @app.route("/api/sessoes-caixa", methods=["GET", "POST"])
+    def sessoes_caixa():
+        if request.method == "GET":
+            sessoes = SessaoCaixa.query.order_by(SessaoCaixa.id.desc()).limit(10).all()
+            return jsonify([s.to_dict() for s in sessoes]), 200
+        else:
+            dados = request.get_json() or {}
+            saldo_inicial = Decimal(str(dados.get("saldo_inicial", 0)))
+            sessao = SessaoCaixa(
+                saldo_inicial=saldo_inicial,
+                status="aberto",
+                data_abertura=datetime.utcnow()
+            )
+            db.session.add(sessao)
+            db.session.commit()
+            return jsonify(sessao.to_dict()), 201
+
+    return app
+
+app = create_app()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    print(f"⚡ Servidor Flask da Adega Elétrica rodando em http://localhost:{port}")
+    app.run(host="0.0.0.0", port=port, debug=True)
+

@@ -1,0 +1,224 @@
+/**
+ * Serviço de API Centralizado para comunicação do Front-end (React/Vite)
+ * com o Back-end Flask e Banco de Dados MySQL (InnoDB).
+ */
+
+const getBaseUrl = (): string => {
+  // Lê VITE_API_URL configurado no .env (padrão: http://localhost:5000)
+  const envUrl = import.meta.env.VITE_API_URL;
+  if (envUrl && typeof envUrl === "string") {
+    return envUrl.replace(/\/+$/, "");
+  }
+  return "http://localhost:5000";
+};
+
+export const API_BASE_URL = getBaseUrl();
+
+export interface ProdutoBackend {
+  id: number;
+  nome: string;
+  categoria?: string;
+  preco_venda: number;
+  custo_compra?: number | null;
+  estoque_atual: number;
+  estoque_minimo?: number;
+  codigo_barras?: string | null;
+  ativo?: boolean;
+  descricao?: string;
+  imagem_url?: string;
+  // Campos de compatibilidade com o front-end existente
+  name?: string;
+  category?: string;
+  price?: number;
+  stock_quantity?: number;
+  description?: string;
+  image_url?: string;
+}
+
+export interface ClienteBackend {
+  id: number;
+  nome: string;
+  email?: string | null;
+  telefone?: string | null;
+  cpf?: string | null;
+  criado_em?: string;
+}
+
+export interface ItemVendaPayload {
+  produto_id: number;
+  quantidade: number;
+  preco_unitario: number;
+}
+
+export interface VendaPayload {
+  cliente_id?: number | null;
+  tipo_venda?: "balcao_pdv" | "site_retirada" | string;
+  forma_pagamento: "dinheiro" | "pix" | "debito" | "credito" | string;
+  subtotal: number;
+  taxa_entrega?: number;
+  total: number;
+  itens: ItemVendaPayload[];
+}
+
+export interface VendaResponse {
+  mensagem: string;
+  venda_id: number;
+  valor_total: number;
+  itens_qtd: number;
+  venda: {
+    id: number;
+    cliente_id: number | null;
+    cliente_nome: string;
+    tipo_venda: string;
+    status_venda: string;
+    forma_pagamento: string;
+    subtotal: number;
+    taxa_entrega: number;
+    valor_total: number;
+    data_venda: string;
+    itens: Array<{
+      id: number;
+      produto_id: number;
+      produto_nome: string;
+      quantidade: number;
+      preco_unitario: number;
+      total_item: number;
+    }>;
+  };
+}
+
+export interface RelatorioMensalCliente {
+  cliente: ClienteBackend;
+  mes: number;
+  ano: number;
+  total_gasto: number;
+  total_gasto_formatado: string;
+  quantidade_pedidos: number;
+  pedidos: Array<{
+    id: number;
+    data_venda: string;
+    forma_pagamento: string;
+    tipo_venda: string;
+    subtotal: number;
+    taxa_entrega: number;
+    valor_total: number;
+    itens: Array<{
+      id: number;
+      produto_id: number;
+      produto_nome: string;
+      quantidade: number;
+      preco_unitario: number;
+      total_item: number;
+    }>;
+  }>;
+}
+
+async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const url = `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+  const headers = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    ...(options.headers || {}),
+  };
+
+  try {
+    const res = await fetch(url, { ...options, headers });
+    const data = await res.json().catch(() => null);
+
+    if (!res.ok) {
+      const msg = data?.erro || data?.message || `Erro HTTP ${res.status}: ${res.statusText}`;
+      const err = new Error(msg);
+      (err as any).data = data;
+      (err as any).status = res.status;
+      throw err;
+    }
+
+    return data as T;
+  } catch (err: any) {
+    if (err.message?.includes("Failed to fetch") || err.message?.includes("NetworkError")) {
+      throw new Error(
+        `Não foi possível conectar ao back-end Flask (${API_BASE_URL}). Verifique se o servidor Python está rodando na porta 5000.`
+      );
+    }
+    throw err;
+  }
+}
+
+/**
+ * 1. GET /api/produtos: Retorna produtos ativos do MySQL
+ */
+export async function getProdutos(params?: { categoria?: string; busca?: string }): Promise<ProdutoBackend[]> {
+  const query = new URLSearchParams();
+  if (params?.categoria && params.categoria !== "Todos") {
+    query.set("categoria", params.categoria);
+  }
+  if (params?.busca) {
+    query.set("busca", params.busca);
+  }
+  const qs = query.toString();
+  return request<ProdutoBackend[]>(`/api/produtos${qs ? `?${qs}` : ""}`);
+}
+
+/**
+ * 2. GET /api/clientes: Busca clientes por nome, telefone ou CPF (autocomplete)
+ */
+export async function getClientes(termo?: string): Promise<ClienteBackend[]> {
+  const qs = termo ? `?q=${encodeURIComponent(termo)}` : "";
+  return request<ClienteBackend[]>(`/api/clientes${qs}`);
+}
+
+/**
+ * 2. POST /api/clientes: Cadastro rápido de novo cliente
+ */
+export async function createCliente(payload: {
+  nome: string;
+  email?: string;
+  telefone?: string;
+  cpf?: string;
+}): Promise<{ mensagem: string; cliente: ClienteBackend }> {
+  return request<{ mensagem: string; cliente: ClienteBackend }>("/api/clientes", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * 3. POST /api/vendas: Transação Atômica ACID com baixa de estoque
+ */
+export async function createVenda(payload: VendaPayload): Promise<VendaResponse> {
+  return request<VendaResponse>("/api/vendas", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * 4. GET /api/clientes/<id>/relatorio-mensal: Relatório mensal detalhado do cliente
+ */
+export async function getRelatorioMensalCliente(
+  clienteId: number,
+  mes?: number,
+  ano?: number
+): Promise<RelatorioMensalCliente> {
+  const query = new URLSearchParams();
+  if (mes) query.set("mes", mes.toString());
+  if (ano) query.set("ano", ano.toString());
+  const qs = query.toString();
+  return request<RelatorioMensalCliente>(`/api/clientes/${clienteId}/relatorio-mensal${qs ? `?${qs}` : ""}`);
+}
+
+/**
+ * GET /api/vendas: Histórico recente de vendas do PDV
+ */
+export async function getVendas(dataFiltro?: string): Promise<any[]> {
+  const qs = dataFiltro ? `?data=${encodeURIComponent(dataFiltro)}` : "";
+  return request<any[]>(`/api/vendas${qs}`);
+}
+
+/**
+ * GET /api/health: Verificação de status do servidor e conexão MySQL
+ */
+export async function checkBackendHealth(): Promise<{ status: string; database: string }> {
+  return request<{ status: string; database: string }>("/api/health");
+}
+

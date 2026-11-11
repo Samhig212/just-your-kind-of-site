@@ -38,6 +38,7 @@ import {
   Sparkles,
   Check,
   Ban,
+  FileText,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
@@ -73,6 +74,15 @@ import {
 } from "@/lib/pdv.functions";
 import { setOrderStatus } from "@/lib/store.functions";
 import { WHATSAPP_PHONE } from "@/lib/cart";
+import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  getProdutos,
+  createVenda,
+  type ClienteBackend,
+  type VendaPayload,
+} from "@/services/api";
+import { PdvCustomerSelector } from "@/components/pdv-customer-selector";
+import { PdvClientReportModal } from "@/components/pdv-client-report-modal";
 
 type Payment = "Dinheiro" | "Pix" | "Cartão de crédito" | "Cartão de débito";
 
@@ -94,8 +104,29 @@ const catIcons: Record<string, typeof Beer> = {
 
 const productsQ = queryOptions({
   queryKey: ["products"],
-  queryFn: () => listProducts(),
-  staleTime: 15000,
+  queryFn: async () => {
+    try {
+      // 1. Carrega produtos e estoque em tempo real do MySQL (Backend Flask)
+      const mysqlProducts = await getProdutos();
+      if (mysqlProducts && mysqlProducts.length > 0) {
+        return mysqlProducts.map((p) => ({
+          ...p,
+          id: String(p.id),
+          name: p.nome || p.name || "",
+          category: p.categoria || p.category || "Geral",
+          price: Number(p.preco_venda ?? p.price ?? 0),
+          stock_quantity: Number(p.estoque_atual ?? p.stock_quantity ?? 0),
+          description: p.descricao || p.description || "",
+          image_url: p.imagem_url || p.image_url || "",
+        }));
+      }
+    } catch (err) {
+      console.warn("API Flask offline ou iniciando. Usando catálogo de contingência:", err);
+    }
+    return listProducts();
+  },
+  staleTime: 5000,
+  refetchInterval: 10000,
 });
 
 const todaySalesQ = queryOptions({
@@ -161,6 +192,11 @@ function Pdv() {
 
   const [cat, setCat] = useState<string | "Todos">("Todos");
   const [customerName, setCustomerName] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState<ClienteBackend | null>(null);
+  const [customerObservation, setCustomerObservation] = useState("");
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportClient, setReportClient] = useState<ClienteBackend | null>(null);
+
   const [cart, setCart] = useState<Record<string, number>>({});
   const [selectedFreightId, setSelectedFreightId] = useState<string | null>(null);
   const [payment, setPayment] = useState<Payment>("Dinheiro");
@@ -281,6 +317,8 @@ function Pdv() {
     setPayment("Dinheiro");
     setCashReceived("");
     setCustomerName("");
+    setSelectedCustomer(null);
+    setCustomerObservation("");
     setCheckoutOpen(false);
   };
 
@@ -308,6 +346,10 @@ function Pdv() {
       ? `\n• 🛵 Taxa de Entrega (${selectedFreight.name}): ${brl(selectedFreight.price)}`
       : "";
 
+    const clientDisplay = selectedCustomer
+      ? `${selectedCustomer.nome}${selectedCustomer.telefone ? ` (${selectedCustomer.telefone})` : ""}`
+      : customerObservation.trim() || customerName.trim();
+
     const lines = [
       `⚡ *WILLIAN ADEGA ELÉTRICA* ⚡`,
       `📋 *Comanda de Balcão / Caixa*`,
@@ -319,16 +361,15 @@ function Pdv() {
       `💰 *Subtotal:* ${brl(itemsTotal)}`,
       ...(selectedFreight ? [`🛵 *Taxa de Entrega:* ${brl(selectedFreight.price)}`] : []),
       `⭐ *TOTAL A PAGAR:* ${brl(total)}`,
-      `💳 *Forma de Pagamento:* ${payment}${
-        payment === "Dinheiro" && Number(cashReceived) > total
-          ? ` (Pago: ${brl(Number(cashReceived))} · Troco: ${brl(Number(cashReceived) - total)})`
-          : ""
+      `💳 *Forma de Pagamento:* ${payment}${payment === "Dinheiro" && Number(cashReceived) > total
+        ? ` (Pago: ${brl(Number(cashReceived))} · Troco: ${brl(Number(cashReceived) - total)})`
+        : ""
       }`,
       `────────────────────────`,
       selectedFreight
         ? `🛵 *Modo:* Entrega em Domicílio (${selectedFreight.name})`
         : `🏪 *Modo:* Venda Balcão / Retirada`,
-      ...(customerName.trim() ? [`👤 *Cliente / Obs:* ${customerName.trim()}`] : []),
+      ...(clientDisplay ? [`👤 *Cliente / Obs:* ${clientDisplay}`] : []),
       `────────────────────────`,
       `_Agradecemos a preferência! Volte sempre!_`,
     ];
@@ -338,29 +379,74 @@ function Pdv() {
   };
 
   const finalize = useMutation({
-    mutationFn: () => {
-      const key = requestKey ?? crypto.randomUUID();
-      setRequestKey(key);
-      const saleItems = items.map((i) => ({ productId: i.id, quantity: i.qty }));
-      const isValidUuid =
-        selectedFreight?.id &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-          selectedFreight.id,
-        );
-      if (selectedFreight && isValidUuid) {
-        saleItems.push({ productId: selectedFreight.id, quantity: 1 });
+    mutationFn: async () => {
+      const mapPayment = (p: Payment): string => {
+        switch (p) {
+          case "Dinheiro":
+            return "dinheiro";
+          case "Pix":
+            return "pix";
+          case "Cartão de débito":
+            return "debito";
+          case "Cartão de crédito":
+            return "credito";
+          default:
+            return "dinheiro";
+        }
+      };
+
+      const saleItems = items.map((i) => ({
+        produto_id: Number(i.id),
+        quantidade: i.qty,
+        preco_unitario: Number(i.price),
+      }));
+
+      // 1. Tenta registrar via transação atômica ACID no MySQL (Back-end Flask)
+      try {
+        const payload: VendaPayload = {
+          cliente_id: selectedCustomer ? selectedCustomer.id : null,
+          tipo_venda: selectedFreight ? "site_retirada" : "balcao_pdv",
+          forma_pagamento: mapPayment(payment),
+          subtotal: itemsTotal,
+          taxa_entrega: freightFee,
+          total: total,
+          itens: saleItems,
+        };
+        const res = await createVenda(payload);
+        return { total: res.valor_total, id: res.venda_id, source: "mysql" };
+      } catch (apiErr: any) {
+        // Se for erro de estoque ou regra de negócio, propaga para alertar o operador imediatamente
+        if (apiErr.status === 400 || apiErr.message?.includes("insuficiente")) {
+          throw apiErr;
+        }
+
+        console.warn("API Flask não respondeu. Utilizando fallback local:", apiErr);
+
+        // Fallback local caso o servidor backend não esteja ativo
+        const key = requestKey ?? crypto.randomUUID();
+        setRequestKey(key);
+        const fallbackItems = items.map((i) => ({ productId: String(i.id), quantity: i.qty }));
+        const isValidUuid =
+          selectedFreight?.id &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            selectedFreight.id,
+          );
+        if (selectedFreight && isValidUuid) {
+          fallbackItems.push({ productId: selectedFreight.id, quantity: 1 });
+        }
+        const sale = await createSaleFn({
+          data: {
+            items: fallbackItems,
+            paymentMethod: payment,
+            requestKey: key,
+          },
+        });
+        return { total: sale.total, id: sale.id, source: "fallback" };
       }
-      return createSaleFn({
-        data: {
-          items: saleItems,
-          paymentMethod: payment,
-          requestKey: key,
-        },
-      });
     },
     onSuccess: (sale) => {
       toast.success(
-        `Venda registrada com sucesso — ${brl(sale.total)}. Caixa pronto para novo pedido!`,
+        `Venda #${sale.id} registrada com sucesso! Total: ${brl(sale.total)}. Estoque atualizado!`,
       );
       resetSaleEnvironment();
       queryClient.invalidateQueries({ queryKey: ["todaySales"] });
@@ -368,7 +454,7 @@ function Pdv() {
       queryClient.invalidateQueries({ queryKey: ["salesAgenda"] });
       queryClient.invalidateQueries({ queryKey: ["allProducts"] });
     },
-    onError: (e: Error) => toast.error(e.message || "Não foi possível registrar a venda."),
+    onError: (e: any) => toast.error(e.message || "Não foi possível registrar a venda."),
   });
 
   const signOut = async () => {
@@ -516,6 +602,22 @@ function Pdv() {
                   </span>
                 </DropdownMenuItem>
 
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setReportClient(selectedCustomer);
+                    setReportModalOpen(true);
+                  }}
+                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <FileText className="h-4 w-4 text-primary" />
+                    Relatório Mensal por Cliente
+                  </span>
+                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary">
+                    MySQL
+                  </span>
+                </DropdownMenuItem>
+
                 <DropdownMenuSeparator />
 
                 <DropdownMenuItem
@@ -603,11 +705,10 @@ function Pdv() {
                         key={name}
                         type="button"
                         onClick={() => setCat(name)}
-                        className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                          cat === name
+                        className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${cat === name
                             ? "border-primary bg-electric text-primary-foreground shadow-sm"
                             : "border-border/70 bg-background/80 text-muted-foreground hover:border-primary hover:text-foreground"
-                        }`}
+                          }`}
                       >
                         <Icon className="h-3.5 w-3.5" /> {name}
                       </button>
@@ -658,26 +759,23 @@ function Pdv() {
                     onClick={() => {
                       if (!isOutOfStock) change(p.id, 1);
                     }}
-                    className={`group relative flex flex-col rounded-2xl border p-2.5 transition-all duration-200 select-none ${
-                      isOutOfStock
+                    className={`group relative flex flex-col rounded-2xl border p-2.5 transition-all duration-200 select-none ${isOutOfStock
                         ? "bg-card/40 border-border/50 opacity-55 cursor-not-allowed"
                         : "bg-card/90 border-border/70 hover:border-primary/80 cursor-pointer hover:-translate-y-0.5 hover:shadow-lg"
-                    } ${
-                      q > 0
+                      } ${q > 0
                         ? "border-primary ring-2 ring-primary/30 bg-primary/5 shadow-glow"
                         : ""
-                    }`}
+                      }`}
                   >
                     {/* Badge de Estoque no PDV */}
                     <div className="absolute top-2.5 left-2.5 z-10 flex gap-1">
                       <span
-                        className={`rounded-lg px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-md shadow-sm ${
-                          isOutOfStock
+                        className={`rounded-lg px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-md shadow-sm ${isOutOfStock
                             ? "bg-destructive text-destructive-foreground"
                             : stock <= 10
                               ? "bg-amber-500 text-black"
                               : "bg-background/85 text-foreground border border-border/80"
-                        }`}
+                          }`}
                       >
                         {isOutOfStock ? "Esgotado" : `${stock} un`}
                       </span>
@@ -696,9 +794,8 @@ function Pdv() {
                       <ProductPhoto
                         url={p.image_url ?? null}
                         name={p.name}
-                        className={`w-full h-full object-cover transition duration-300 group-hover:scale-105 ${
-                          isOutOfStock ? "grayscale" : ""
-                        }`}
+                        className={`w-full h-full object-cover transition duration-300 group-hover:scale-105 ${isOutOfStock ? "grayscale" : ""
+                          }`}
                       />
                     </div>
 
@@ -870,16 +967,17 @@ function Pdv() {
 
             {/* Seção de Frete Opcional + Pagamento + Finalização */}
             <div className="border-t border-border/70 pt-3 space-y-3">
-              {/* Identificação do Cliente / Mesa (Opcional) */}
-              <div>
-                <input
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Nome do cliente ou observação (opcional)..."
-                  className="h-8 w-full rounded-xl border border-border/70 bg-background/80 px-3 text-xs outline-none focus:border-primary placeholder:text-muted-foreground/60"
-                />
-              </div>
+              {/* Identificação e Autocomplete de Cliente (MySQL) */}
+              <PdvCustomerSelector
+                selectedCustomer={selectedCustomer}
+                onSelectCustomer={setSelectedCustomer}
+                observation={customerObservation}
+                onChangeObservation={setCustomerObservation}
+                onOpenReport={(c) => {
+                  setReportClient(c);
+                  setReportModalOpen(true);
+                }}
+              />
 
               {/* Seletor rápido de Frete (Opcional para entregas lançadas no PDV) */}
               <div>
@@ -899,11 +997,10 @@ function Pdv() {
                   <button
                     type="button"
                     onClick={() => setSelectedFreightId(null)}
-                    className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
-                      selectedFreightId === null
+                    className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${selectedFreightId === null
                         ? "border-primary bg-primary/15 text-primary"
                         : "border-border/70 bg-background text-muted-foreground hover:text-foreground"
-                    }`}
+                      }`}
                   >
                     Balcão (R$ 0)
                   </button>
@@ -914,11 +1011,10 @@ function Pdv() {
                       onClick={() =>
                         setSelectedFreightId(selectedFreightId === rate.id ? null : rate.id)
                       }
-                      className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
-                        selectedFreightId === rate.id
+                      className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${selectedFreightId === rate.id
                           ? "border-primary bg-electric text-primary-foreground shadow-sm"
                           : "border-border/70 bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                      }`}
+                        }`}
                     >
                       {rate.name} ({brl(rate.price)})
                     </button>
@@ -937,11 +1033,10 @@ function Pdv() {
                       key={name}
                       type="button"
                       onClick={() => setPayment(name)}
-                      className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
-                        payment === name
+                      className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${payment === name
                           ? "border-primary bg-electric text-primary-foreground shadow-sm"
                           : "border-border/70 bg-background text-muted-foreground hover:border-primary hover:text-foreground"
-                      }`}
+                        }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
                       <span className="truncate">{name}</span>
@@ -1096,13 +1191,16 @@ function Pdv() {
             </div>
 
             <div className="mt-3 border-t pt-3 space-y-2.5">
-              {/* Identificação Opcional */}
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="Cliente / Obs (opcional)..."
-                className="h-8 w-full rounded-xl border bg-background px-3 text-xs outline-none focus:border-primary"
+              {/* Identificação e Autocomplete de Cliente (MySQL) */}
+              <PdvCustomerSelector
+                selectedCustomer={selectedCustomer}
+                onSelectCustomer={setSelectedCustomer}
+                observation={customerObservation}
+                onChangeObservation={setCustomerObservation}
+                onOpenReport={(c) => {
+                  setReportClient(c);
+                  setReportModalOpen(true);
+                }}
               />
 
               {/* Seletor rápido de Frete */}
@@ -1114,11 +1212,10 @@ function Pdv() {
                   <button
                     type="button"
                     onClick={() => setSelectedFreightId(null)}
-                    className={`shrink-0 rounded-lg border px-2 py-1 text-[11px] font-bold ${
-                      selectedFreightId === null
+                    className={`shrink-0 rounded-lg border px-2 py-1 text-[11px] font-bold ${selectedFreightId === null
                         ? "border-primary bg-primary/15 text-primary"
                         : "bg-background text-muted-foreground"
-                    }`}
+                      }`}
                   >
                     Balcão (R$ 0)
                   </button>
@@ -1129,11 +1226,10 @@ function Pdv() {
                       onClick={() =>
                         setSelectedFreightId(selectedFreightId === rate.id ? null : rate.id)
                       }
-                      className={`shrink-0 rounded-lg border px-2 py-1 text-[11px] font-bold ${
-                        selectedFreightId === rate.id
+                      className={`shrink-0 rounded-lg border px-2 py-1 text-[11px] font-bold ${selectedFreightId === rate.id
                           ? "border-primary bg-electric text-primary-foreground"
                           : "bg-background text-muted-foreground"
-                      }`}
+                        }`}
                     >
                       {rate.name} ({brl(rate.price)})
                     </button>
@@ -1147,11 +1243,10 @@ function Pdv() {
                   <button
                     key={name}
                     onClick={() => setPayment(name)}
-                    className={`flex items-center gap-1.5 rounded-xl border p-2 text-xs font-bold ${
-                      payment === name
+                    className={`flex items-center gap-1.5 rounded-xl border p-2 text-xs font-bold ${payment === name
                         ? "border-primary bg-electric text-primary-foreground"
                         : "bg-background"
-                    }`}
+                      }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
                     <span className="truncate">{name}</span>
@@ -1244,6 +1339,15 @@ function Pdv() {
         open={productsModalOpen}
         onOpenChange={setProductsModalOpen}
         products={products}
+      />
+
+      {/* ============================================================ */}
+      {/* MODAL 5: RELATÓRIO MENSAL DE CLIENTES (FLASK / MYSQL)         */}
+      {/* ============================================================ */}
+      <PdvClientReportModal
+        open={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        cliente={reportClient || selectedCustomer}
       />
     </div>
   );
@@ -1782,13 +1886,12 @@ function StockManagerModal({
                 {/* Controles de Quantidade */}
                 <div className="flex items-center gap-2">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold hidden sm:inline ${
-                      currentStock <= 0
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold hidden sm:inline ${currentStock <= 0
                         ? "bg-destructive/20 text-destructive"
                         : currentStock <= 10
                           ? "bg-amber-500/20 text-amber-500"
                           : "bg-green-500/20 text-green-500"
-                    }`}
+                      }`}
                   >
                     {currentStock <= 0
                       ? "Esgotado"
@@ -2001,11 +2104,10 @@ function SalesAgendaModal({
               <button
                 type="button"
                 onClick={() => setShowYearAgenda((v) => !v)}
-                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition border ${
-                  showYearAgenda
+                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition border ${showYearAgenda
                     ? "bg-primary/15 text-primary border-primary"
                     : "bg-card text-muted-foreground hover:border-primary"
-                }`}
+                  }`}
               >
                 <Calendar className="h-3.5 w-3.5" />
                 {showYearAgenda ? "Ocultar Agenda do Ano" : "Abrir Agenda do Ano"}
@@ -2020,11 +2122,10 @@ function SalesAgendaModal({
                   setSelectedMonth(mo);
                   setSelectedDate(todayStr);
                 }}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition border ${
-                  selectedDate === todayStr
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition border ${selectedDate === todayStr
                     ? "bg-electric text-primary-foreground border-primary shadow-sm"
                     : "bg-card text-muted-foreground hover:border-primary"
-                }`}
+                  }`}
               >
                 Hoje
               </button>
@@ -2081,11 +2182,10 @@ function SalesAgendaModal({
                       key={yr}
                       type="button"
                       onClick={() => setSelectedYear(yr)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
-                        selectedYear === yr
+                      className={`rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${selectedYear === yr
                           ? "bg-electric text-primary-foreground"
                           : "text-muted-foreground hover:text-foreground"
-                      }`}
+                        }`}
                     >
                       {yr}
                     </button>
@@ -2108,18 +2208,16 @@ function SalesAgendaModal({
                         const newDate = `${selectedYear}-${String(mIdx + 1).padStart(2, "0")}-01`;
                         setSelectedDate(newDate);
                       }}
-                      className={`flex flex-col items-start justify-between rounded-xl border p-2 text-left transition ${
-                        isActiveMonth
+                      className={`flex flex-col items-start justify-between rounded-xl border p-2 text-left transition ${isActiveMonth
                           ? "border-primary bg-electric/15 ring-1 ring-primary"
                           : stat.count > 0
                             ? "border-border/80 bg-background hover:border-primary/50"
                             : "border-border/40 bg-background/40 opacity-75 hover:opacity-100"
-                      }`}
+                        }`}
                     >
                       <span
-                        className={`text-[11px] font-extrabold ${
-                          isActiveMonth ? "text-primary" : "text-foreground"
-                        }`}
+                        className={`text-[11px] font-extrabold ${isActiveMonth ? "text-primary" : "text-foreground"
+                          }`}
                       >
                         {mName.slice(0, 3)}
                       </span>
@@ -2171,20 +2269,18 @@ function SalesAgendaModal({
                         key={cell.dateStr}
                         type="button"
                         onClick={() => setSelectedDate(cell.dateStr)}
-                        className={`flex h-11 flex-col items-center justify-center rounded-lg border text-xs transition ${
-                          isSelected
+                        className={`flex h-11 flex-col items-center justify-center rounded-lg border text-xs transition ${isSelected
                             ? "border-primary bg-electric text-primary-foreground font-black shadow-sm"
                             : hasSales
                               ? "border-primary/40 bg-primary/10 text-foreground hover:border-primary"
                               : "border-border/50 bg-card/50 text-muted-foreground hover:border-border"
-                        } ${isToday && !isSelected ? "ring-1 ring-primary" : ""}`}
+                          } ${isToday && !isSelected ? "ring-1 ring-primary" : ""}`}
                       >
                         <span className="text-[11px] font-extrabold leading-none">{cell.day}</span>
                         {hasSales && (
                           <span
-                            className={`mt-0.5 text-[9px] font-bold leading-none ${
-                              isSelected ? "text-primary-foreground" : "text-primary"
-                            }`}
+                            className={`mt-0.5 text-[9px] font-bold leading-none ${isSelected ? "text-primary-foreground" : "text-primary"
+                              }`}
                           >
                             {cell.count}v · R${Math.round(cell.total)}
                           </span>
@@ -2246,33 +2342,30 @@ function SalesAgendaModal({
               <button
                 type="button"
                 onClick={() => setFilterSource("all")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  filterSource === "all"
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${filterSource === "all"
                     ? "bg-card text-foreground shadow-sm"
                     : "text-muted-foreground"
-                }`}
+                  }`}
               >
                 Todos ({rawSales.length})
               </button>
               <button
                 type="button"
                 onClick={() => setFilterSource("pdv")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  filterSource === "pdv"
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${filterSource === "pdv"
                     ? "bg-card text-foreground shadow-sm"
                     : "text-muted-foreground"
-                }`}
+                  }`}
               >
                 Balcão PDV ({pdvCount})
               </button>
               <button
                 type="button"
                 onClick={() => setFilterSource("site")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  filterSource === "site"
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${filterSource === "site"
                     ? "bg-card text-foreground shadow-sm"
                     : "text-muted-foreground"
-                }`}
+                  }`}
               >
                 Site / Delivery ({siteCount})
               </button>
@@ -2308,11 +2401,10 @@ function SalesAgendaModal({
                         #{s.id.slice(0, 8).toUpperCase()}
                       </span>
                       <span
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${
-                          s.source === "site"
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${s.source === "site"
                             ? "bg-electric/20 text-primary"
                             : "bg-secondary text-foreground"
-                        }`}
+                          }`}
                       >
                         {s.source === "site" ? "Site / Delivery" : "Caixa PDV"}
                       </span>
