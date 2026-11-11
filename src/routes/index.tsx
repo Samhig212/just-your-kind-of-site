@@ -7,12 +7,24 @@ import {
   Bike,
   Store,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ShoppingBag,
-  SlidersHorizontal,
   Sparkles,
   ExternalLink,
+  Flame,
+  ArrowRight,
+  ShieldCheck,
+  Zap,
+  Snowflake,
+  Beer,
+  Wine,
+  GlassWater,
+  ShoppingCart,
+  Plus,
+  Minus,
+  X,
+  Clock,
+  MapPin,
+  CheckCircle2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -22,19 +34,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import {
-  Beer,
-  Wine,
-  GlassWater,
-  Snowflake,
-  Zap,
-  ShoppingCart,
-  Plus,
-  Minus,
-  X,
-  Clock,
-  MapPin,
-} from "lucide-react";
 import fachada from "@/assets/fachada.jpg.asset.json";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -92,12 +91,12 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Cervejas, destilados, energéticos e gelo entregues rapidinho. Peça pelo site da Willian Adega Elétrica.",
+          "Cervejas trincando de geladas, whiskys, destilados, combos e gelo com entrega em 30 a 45 minutos. Peça pelo site da Willian Adega Elétrica.",
       },
       { property: "og:title", content: "Willian Adega Elétrica — Sede de quê? A gente resolve agora." },
       {
         property: "og:description",
-        content: "Cervejas, destilados, energéticos e gelo entregues rapidinho.",
+        content: "Cervejas trincando de geladas, whiskys, destilados, combos e gelo entregues rapidinho.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -110,6 +109,8 @@ export const Route = createFileRoute("/")({
 const catIcons: Record<string, typeof Beer> = {
   Cervejas: Beer,
   Destilados: GlassWater,
+  Whiskys: GlassWater,
+  Whisky: GlassWater,
   Vinhos: Wine,
   Energéticos: Zap,
   "Sem álcool": GlassWater,
@@ -117,6 +118,80 @@ const catIcons: Record<string, typeof Beer> = {
 };
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+// Categorias Visuais de Alto Padrão com Efeito Zoom e Destaque
+const VISUAL_CATEGORIES = [
+  {
+    name: "Cervejas",
+    query: "Cervejas",
+    icon: "🍺",
+    subtitle: "Pilsen, Puro Malte, IPA e Lata",
+    badge: "Trincando de Gelada",
+    color: "from-amber-600/25 via-amber-900/10 to-transparent",
+    border: "group-hover:border-amber-400/60",
+    glow: "group-hover:shadow-[0_0_30px_rgba(245,158,11,0.25)]",
+  },
+  {
+    name: "Whiskys",
+    query: "Whisky",
+    icon: "🥃",
+    subtitle: "Scotch, Bourbon e Doses Especiais",
+    badge: "Linha Premium",
+    color: "from-amber-700/25 via-yellow-900/10 to-transparent",
+    border: "group-hover:border-yellow-400/60",
+    glow: "group-hover:shadow-[0_0_30px_rgba(234,179,8,0.25)]",
+  },
+  {
+    name: "Destilados",
+    query: "Destilados",
+    icon: "🍸",
+    subtitle: "Vodkas, Gins e Cachaças",
+    badge: "100% Originais",
+    color: "from-indigo-600/25 via-blue-900/10 to-transparent",
+    border: "group-hover:border-indigo-400/60",
+    glow: "group-hover:shadow-[0_0_30px_rgba(99,102,241,0.25)]",
+  },
+  {
+    name: "Energéticos",
+    query: "Energéticos",
+    icon: "⚡",
+    subtitle: "Red Bull, Monster e Sabores",
+    badge: "Energia Pura",
+    color: "from-yellow-500/25 via-amber-900/10 to-transparent",
+    border: "group-hover:border-yellow-400/60",
+    glow: "group-hover:shadow-[0_0_30px_rgba(250,204,21,0.25)]",
+  },
+  {
+    name: "Gelo",
+    query: "Gelo",
+    icon: "🧊",
+    subtitle: "Saco 5kg e Gelo de Coco",
+    badge: "Zero Grau",
+    color: "from-cyan-600/25 via-sky-900/10 to-transparent",
+    border: "group-hover:border-cyan-400/60",
+    glow: "group-hover:shadow-[0_0_30px_rgba(6,182,212,0.25)]",
+  },
+  {
+    name: "Petiscos",
+    query: "Petiscos",
+    icon: "🍟",
+    subtitle: "Salgadinhos, Batatas e Amendoins",
+    badge: "Acompanhamentos",
+    color: "from-orange-600/25 via-amber-900/10 to-transparent",
+    border: "group-hover:border-orange-400/60",
+    glow: "group-hover:shadow-[0_0_30px_rgba(249,115,22,0.25)]",
+  },
+  {
+    name: "Combos & Kits",
+    query: "Todos",
+    icon: "🎁",
+    subtitle: "Whiskys com Energéticos & Gelo",
+    badge: "Mais Vendidos",
+    color: "from-rose-600/25 via-purple-900/10 to-transparent",
+    border: "group-hover:border-rose-400/60",
+    glow: "group-hover:shadow-[0_0_30px_rgba(244,63,94,0.25)]",
+  },
+];
 
 function Index() {
   const navigate = useNavigate();
@@ -167,7 +242,7 @@ function Index() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Estado da sessão do cliente autenticado
+  // Sessão do cliente autenticado
   const [userEmail, setUserEmail] = useState<string | null>(() => {
     const session = getCustomerSession();
     return session?.email || null;
@@ -216,27 +291,13 @@ function Index() {
     }
   };
 
-  // Controle de rolagem / arraste horizontal para as categorias do Cardápio
-  const catScrollRef = useRef<HTMLDivElement | null>(null);
-  const isDraggingCat = useRef(false);
-  const dragStartX = useRef(0);
-  const dragStartScrollLeft = useRef(0);
-
-  const scrollCategoriesBy = (delta: number) => {
-    const el = catScrollRef.current;
-    if (!el) return;
-    el.scrollBy({ left: delta, behavior: "smooth" });
-  };
-
   useEffect(() => {
-    // 1. Carrega sessão persistente do cliente
     const session = getCustomerSession();
     if (session?.email) {
       setUserEmail(session.email);
       setUserName(session.name);
     }
 
-    // 2. Sincroniza com Supabase Auth
     supabase.auth.getUser().then(({ data }) => {
       const u = data.user;
       if (u?.email) {
@@ -310,12 +371,12 @@ function Index() {
     toast.success("Você saiu da conta.");
   };
 
-  // Suporte a rolagem automática caso venha de um link com #sobre ou #cardapio
+  // Rolagem suave com suporte a âncoras
   useEffect(() => {
     if (typeof window === "undefined") return;
     const checkHash = () => {
       const h = window.location.hash.replace("#", "");
-      if (h === "sobre" || h === "cardapio" || h === "frete") {
+      if (h === "sobre" || h === "cardapio" || h === "ofertas" || h === "categorias") {
         setTimeout(() => {
           document.getElementById(h)?.scrollIntoView({ behavior: "smooth", block: "start" });
         }, 100);
@@ -354,7 +415,9 @@ function Index() {
   };
 
   const pickCat = (c: string) => {
-    setCat(c);
+    // Se a categoria solicitada existir exatamente, usa; senão faz match parcial
+    const match = categories.find((catItem) => catItem.toLowerCase().includes(c.toLowerCase()));
+    setCat(match || (c === "Todos" ? "Todos" : c));
     scrollToSection("cardapio");
   };
 
@@ -364,6 +427,16 @@ function Index() {
       (cat === "Todos" || p.category === cat) &&
       (!q || `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(q)),
   );
+
+  // Produtos destacados para a seção de OFERTAS ESPECIAIS (Whiskys, Caixas e Destaques)
+  const promoProducts = useMemo(() => {
+    return products.slice(0, 4).map((p, idx) => ({
+      ...p,
+      originalPrice: p.price * (idx % 2 === 0 ? 1.15 : 1.12),
+      discountBadge: idx === 0 ? "🔥 MAIS VENDIDO" : idx === 1 ? "⚡ OFERTA LIMITADA" : "DESCONTO ESPECIAL",
+    }));
+  }, [products]);
+
   const items = useMemo(
     () => products.filter((p) => cart[p.id]).map((p) => ({ ...p, qty: cart[p.id] ?? 0 })),
     [cart, products],
@@ -498,19 +571,30 @@ function Index() {
 
   const userInitial = ((userName || userEmail || "C").trim()[0] || "C").toUpperCase();
 
+  // Logo Oficial Sofisticado com Monograma "W" e Tipografia Adega Elétrica
   const logo = (
     <Link
       to="/"
       onClick={scrollToTop}
       title="Voltar ao topo do site"
-      className="group flex shrink-0 items-center gap-2.5 transition hover:opacity-90"
+      className="group flex shrink-0 items-center gap-3 transition hover:opacity-95"
     >
-      <span className="grid h-10 w-10 place-items-center rounded-2xl border-2 border-primary bg-bolt font-display text-lg text-foreground shadow-sm transition-transform duration-300 group-hover:scale-105">
-        W
-      </span>
-      <span className="hidden font-display text-sm font-extrabold tracking-tight sm:inline sm:text-base">
-        WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
-      </span>
+      <div className="relative">
+        <span className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl border-2 border-[#facc15] bg-gradient-to-br from-[#1c2230] to-[#0a0c10] font-display text-lg sm:text-xl font-black text-[#facc15] shadow-[0_0_20px_rgba(250,204,21,0.35)] transition-transform duration-300 group-hover:scale-105">
+          W
+        </span>
+        <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-[#facc15] text-[9px] text-[#090b10] font-black">
+          ⚡
+        </span>
+      </div>
+      <div className="leading-tight">
+        <span className="block font-display text-sm sm:text-base font-extrabold tracking-tight text-white">
+          WILLIAN <span className="text-[#facc15]">ADEGA ELÉTRICA</span>
+        </span>
+        <span className="hidden text-[10px] font-semibold tracking-wider text-[#94a3b8] sm:block">
+          SEDE DE QUÊ? A GENTE RESOLVE.
+        </span>
+      </div>
     </Link>
   );
 
@@ -522,19 +606,19 @@ function Index() {
             type="button"
             onClick={() => setAccountModalOpen(true)}
             title="Acessar Minha Conta"
-            className="group flex items-center gap-2 rounded-full border border-border/70 bg-card/85 py-1 pl-1 pr-2.5 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:bg-card sm:pl-3 sm:pr-1.5"
+            className="group flex items-center gap-2 rounded-full border border-white/10 bg-[#161a24]/90 py-1 pl-1.5 pr-3 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-[#facc15]/70 hover:bg-[#1f2433]"
           >
             <div className="hidden text-right leading-tight sm:block">
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-primary">
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-[#facc15]">
                 Minha Conta
               </span>
-              <span className="block max-w-[8rem] truncate text-xs font-extrabold text-foreground">
+              <span className="block max-w-[8rem] truncate text-xs font-extrabold text-white">
                 {userName || userEmail.split("@")[0]}
               </span>
             </div>
             <span
               aria-label={`Conta de ${userName || userEmail}`}
-              className="grid h-8 w-8 place-items-center rounded-full border-2 border-primary bg-electric font-display text-sm font-black text-primary-foreground shadow-sm transition-transform duration-300 group-hover:scale-105"
+              className="grid h-8 w-8 place-items-center rounded-full border-2 border-[#facc15] bg-[#facc15] font-display text-xs font-black text-[#090b10] shadow-sm transition-transform duration-300 group-hover:scale-105"
             >
               {userInitial}
             </span>
@@ -548,13 +632,13 @@ function Index() {
             setOpenCartAfterAuth(false);
             setAuthGateOpen(true);
           }}
-          className="flex items-center gap-2 rounded-full border border-border/70 bg-card/85 px-3 py-1.5 text-xs font-bold shadow-sm backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary sm:text-sm"
+          className="flex items-center gap-2 rounded-full border border-white/10 bg-[#161a24]/90 px-3.5 py-2 text-xs font-bold text-white shadow-sm backdrop-blur-md transition-all duration-300 hover:border-[#facc15]/70 hover:text-[#facc15] sm:text-sm"
         >
           <div className="hidden text-right leading-tight md:block">
-            <span className="block text-[10px] text-muted-foreground">Olá, bem-vindo(a)</span>
+            <span className="block text-[10px] text-[#94a3b8]">Olá, bem-vindo(a)</span>
             <span className="block font-bold">Entrar / Cadastrar</span>
           </div>
-          <UserCircle className="h-5 w-5 text-primary sm:h-6 sm:w-6" />
+          <UserCircle className="h-5 w-5 text-[#facc15] sm:h-6 sm:w-6" />
         </button>
       )}
 
@@ -562,11 +646,11 @@ function Index() {
       <button
         aria-label="Abrir carrinho"
         onClick={handleOpenCart}
-        className="relative grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card/85 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary hover:scale-105"
+        className="relative grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl border border-white/10 bg-[#161a24]/90 text-white shadow-sm backdrop-blur-md transition-all duration-300 hover:border-[#facc15]/70 hover:text-[#facc15] hover:scale-105"
       >
         <ShoppingCart className="h-5 w-5" />
         {count > 0 && (
-          <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-electric text-[11px] font-black text-primary-foreground shadow-sm animate-in zoom-in">
+          <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-[#facc15] text-[11px] font-black text-[#090b10] shadow-[0_0_10px_rgba(250,204,21,0.5)] animate-in zoom-in">
             {count}
           </span>
         )}
@@ -574,48 +658,61 @@ function Index() {
 
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label="Menu"
-          className="grid h-10 w-10 place-items-center rounded-full border border-border/70 bg-card/85 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary hover:scale-105"
+          aria-label="Menu de Navegação"
+          className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl border border-white/10 bg-[#161a24]/90 text-white shadow-sm backdrop-blur-md transition-all duration-300 hover:border-[#facc15]/70 hover:text-[#facc15] hover:scale-105"
         >
           <MenuIcon className="h-5 w-5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
-          className="w-56 rounded-2xl border-border/80 bg-card/95 p-2 shadow-xl backdrop-blur-xl"
+          className="w-56 rounded-2xl border-white/10 bg-[#10141d]/95 p-2 shadow-2xl backdrop-blur-2xl text-white"
           onCloseAutoFocus={(e) => e.preventDefault()}
         >
+          <DropdownMenuItem
+            onSelect={() => scrollToSection("ofertas")}
+            className="cursor-pointer rounded-xl font-bold text-[#facc15] flex items-center gap-2"
+          >
+            <Flame className="h-4 w-4" /> Ofertas Imperdíveis
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => scrollToSection("categorias")}
+            className="cursor-pointer rounded-xl font-medium"
+          >
+            Categorias Visuais
+          </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => scrollToSection("cardapio")}
             className="cursor-pointer rounded-xl font-medium"
           >
-            Cardápio
+            Cardápio Completo
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => scrollToSection("sobre")}
             className="cursor-pointer rounded-xl font-medium"
           >
-            Sobre nós
+            Sobre & Localização
           </DropdownMenuItem>
+          <div className="my-1 border-t border-white/10" />
           <DropdownMenuItem
             onSelect={() => setTimeout(() => handleOpenCart(), 60)}
             className="cursor-pointer rounded-xl font-medium"
           >
-            Meu carrinho
+            Meu Carrinho ({count})
           </DropdownMenuItem>
-          <div className="my-1 border-t border-border/60" />
+          <div className="my-1 border-t border-white/10" />
           {userEmail ? (
             <>
               <DropdownMenuItem
                 onSelect={() => setTimeout(() => setAccountModalOpen(true), 60)}
-                className="cursor-pointer rounded-xl font-semibold text-primary"
+                className="cursor-pointer rounded-xl font-semibold text-[#facc15]"
               >
-                Minha conta (Cadastro)
+                Minha Conta (Cadastro)
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => handleSignOut()}
-                className="cursor-pointer rounded-xl font-semibold text-destructive"
+                className="cursor-pointer rounded-xl font-semibold text-rose-400"
               >
-                Sair da conta
+                Sair da Conta
               </DropdownMenuItem>
             </>
           ) : (
@@ -628,9 +725,9 @@ function Index() {
                     setAuthGateOpen(true);
                   }, 60);
                 }}
-                className="cursor-pointer rounded-xl font-semibold text-foreground"
+                className="cursor-pointer rounded-xl font-semibold text-white"
               >
-                Entrar na conta
+                Entrar na Conta
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => {
@@ -640,7 +737,7 @@ function Index() {
                     setAuthGateOpen(true);
                   }, 60);
                 }}
-                className="cursor-pointer rounded-xl font-semibold text-primary"
+                className="cursor-pointer rounded-xl font-semibold text-[#facc15]"
               >
                 Cadastrar-se
               </DropdownMenuItem>
@@ -652,346 +749,291 @@ function Index() {
   );
 
   return (
-    <div id="topo" className="min-h-screen">
-      {/* Barra Fixa Superior com Logo, Categorias, Busca Inteligente e Ações */}
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl shadow-sm transition-colors duration-300">
-        <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-3 py-2.5 sm:px-5 sm:py-3 md:gap-4">
+    <div id="topo" className="min-h-screen bg-[#07090e] text-[#f8fafc] selection:bg-[#facc15] selection:text-[#090b10]">
+      {/* ============================================================ */}
+      {/* 1. HEADER FIXO TRANSPARENTE COM GLASSMORPHISM                */}
+      {/* ============================================================ */}
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#07090e]/80 backdrop-blur-2xl transition-all duration-300">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           {logo}
 
-          {/* Menu de Categorias */}
-          <DropdownMenu>
-            <DropdownMenuTrigger className="flex shrink-0 items-center gap-1.5 rounded-2xl border border-border/80 bg-card/90 px-2.5 py-2 text-xs font-bold uppercase transition-all duration-200 hover:border-primary/70 hover:text-primary sm:px-3.5 sm:text-sm">
-              <span className="hidden sm:inline">Categorias</span>
-              <span className="sm:hidden">Menu</span>
-              <ChevronDown className="h-4 w-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="w-56 rounded-2xl border-border/80 bg-card/95 p-2 shadow-xl backdrop-blur-xl"
-              onCloseAutoFocus={(e) => e.preventDefault()}
+          {/* Links Rápidos de Navegação no Desktop */}
+          <nav className="hidden lg:flex items-center gap-6 text-sm font-semibold text-[#94a3b8]">
+            <a
+              href="#ofertas"
+              className="flex items-center gap-1.5 text-[#facc15] font-extrabold transition hover:text-amber-300"
             >
-              {chips.map((c) => (
-                <DropdownMenuItem
-                  key={c.name}
-                  onSelect={() => pickCat(c.name)}
-                  className="flex cursor-pointer items-center justify-between rounded-xl font-medium"
-                >
-                  <span>{c.name}</span>
-                  {cat === c.name && <span className="h-2 w-2 rounded-full bg-electric" />}
-                </DropdownMenuItem>
-              ))}
-              <div className="my-1 border-t border-border/60" />
-              <DropdownMenuItem
-                onSelect={() => scrollToSection("sobre")}
-                className="cursor-pointer rounded-xl text-xs font-semibold text-muted-foreground hover:text-primary"
-              >
-                Sobre nós & Contato
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setTimeout(() => {
-                    if (userEmail) {
-                      setAccountModalOpen(true);
-                    } else {
-                      setAuthGateMode("register");
-                      setOpenCartAfterAuth(false);
-                      setAuthGateOpen(true);
-                    }
-                  }, 60);
-                }}
-                className="cursor-pointer rounded-xl text-xs font-semibold text-primary"
-              >
-                {userEmail ? "Minha Conta / Cadastro" : "Cadastrar / Entrar"}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Campo de Busca Inteligente e Preditiva */}
-          <div className="relative flex min-w-0 flex-1 items-center">
-            <label className="flex w-full items-center gap-2 rounded-2xl border border-border/80 bg-card/90 px-3 py-2 shadow-sm transition-all duration-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25">
-              <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <input
-                ref={searchInputRef}
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  scrollToSection("cardapio");
-                }}
-                placeholder="Busque cerveja, whisky, energético, gelo..."
-                aria-label="Buscar produtos na adega"
-                className="w-full bg-transparent text-xs outline-none sm:text-sm"
-              />
-              {search ? (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="text-muted-foreground hover:text-foreground"
-                  aria-label="Limpar busca"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              ) : null}
-            </label>
-          </div>
+              <Flame className="h-4 w-4" /> Ofertas
+            </a>
+            <a href="#categorias" className="transition hover:text-white">
+              Categorias
+            </a>
+            <a href="#cardapio" className="transition hover:text-white">
+              Cardápio
+            </a>
+            <a href="#diferenciais" className="transition hover:text-white">
+              Diferenciais
+            </a>
+            <a href="#sobre" className="transition hover:text-white">
+              Localização
+            </a>
+          </nav>
 
           {actions}
         </div>
       </header>
 
-      {/* Hero Section com Gradientes Sutis, Espaço Negativo e Tipografia Expressiva */}
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 md:grid-cols-2 md:py-16 lg:py-20">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-accent/80 px-3.5 py-1 text-xs sm:text-sm font-bold text-foreground backdrop-blur-sm">
-              <Clock className="h-4 w-4 text-primary" /> Entrega em até 30-45 min
-            </span>
-          </div>
-
-          <h1 className="mt-5 font-display text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl md:text-6xl text-foreground">
-            Sede de quê? <span className="text-electric">A gente resolve agora.</span>
-          </h1>
-          <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Cervejas geladas, destilados, combos, energéticos e gelo. Escolha seus itens, adicione ao
-            carrinho e receba rapidinho no conforto da sua casa.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <a
-              href="#cardapio"
-              className="inline-flex items-center gap-2 rounded-full bg-electric px-7 py-3.5 font-display text-sm font-extrabold uppercase tracking-wider text-primary-foreground shadow-glow transition-all duration-300 hover:scale-105 active:scale-95"
-            >
-              <ShoppingBag className="h-4 w-4" /> Ver Cardápio
-            </a>
-            <span className="flex items-center gap-2 px-2 text-xs sm:text-sm font-medium text-muted-foreground">
-              <Clock className="h-4 w-4 text-primary" /> Aberto todos os dias, 10h às 2h
-            </span>
-            <a
-              href={STORE_MAPS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 px-2 text-xs sm:text-sm font-medium text-muted-foreground transition hover:text-primary"
-              title="Ver localização da adega no Google Maps"
-            >
-              <MapPin className="h-4 w-4 text-primary" /> {STORE_ADDRESS} · Marsilac
-            </a>
-          </div>
+      {/* ============================================================ */}
+      {/* 2. BANNER INICIAL CINEMATOGRÁFICO (~85-90VH)                 */}
+      {/* ============================================================ */}
+      <section className="relative min-h-[85vh] flex items-center justify-center overflow-hidden px-4 py-16 sm:px-6 lg:py-24">
+        {/* Iluminação de Fundo & Efeitos de Gradiente e Vidro */}
+        <div className="pointer-events-none absolute inset-0 -z-10">
+          <div className="absolute left-1/2 top-10 -translate-x-1/2 h-[500px] w-[800px] rounded-full bg-gradient-to-b from-[#facc15]/15 via-amber-600/5 to-transparent blur-[120px]" />
+          <div className="absolute right-0 top-1/3 h-96 w-96 rounded-full bg-blue-600/10 blur-[140px]" />
+          <div className="absolute left-0 bottom-10 h-80 w-80 rounded-full bg-[#facc15]/10 blur-[130px]" />
         </div>
 
-        <div className="relative">
-          <div className="absolute -inset-4 rounded-[2.5rem] bg-electric opacity-20 blur-3xl" />
-          <img
-            src={fachada.url}
-            alt="Fachada da Willian Adega Elétrica"
-            loading="lazy"
-            decoding="async"
-            width={1280}
-            height={1169}
-            className="relative aspect-square w-full rounded-3xl border border-white/10 object-cover shadow-glow transition-transform duration-500 hover:scale-[1.01]"
-          />
+        <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-12 lg:gap-8">
+          {/* Coluna de Texto & Impacto */}
+          <div className="space-y-6 text-center lg:col-span-7 lg:text-left">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#facc15]/40 bg-[#facc15]/10 px-4 py-1.5 text-xs sm:text-sm font-bold text-[#facc15] backdrop-blur-md shadow-[0_0_15px_rgba(250,204,21,0.2)] animate-pulse">
+              <Zap className="h-4 w-4 fill-current" />
+              <span>A Adega mais rápida da região · Marsilac</span>
+            </div>
+
+            <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-black uppercase tracking-tight text-white leading-[1.05]">
+              Sede de quê? <br />
+              <span className="bg-gradient-to-r from-[#facc15] via-amber-300 to-[#fde047] bg-clip-text text-transparent drop-shadow-[0_4px_30px_rgba(250,204,21,0.35)]">
+                A gente resolve agora.
+              </span>
+            </h1>
+
+            <p className="mx-auto max-w-xl text-base sm:text-lg text-[#94a3b8] leading-relaxed lg:mx-0">
+              Cervejas estalando de geladas, whiskys selecionados, destilados, combos e gelo.
+              Faça seu pedido online e receba no conforto da sua casa em <strong className="text-white font-extrabold">30 a 45 minutos</strong>.
+            </p>
+
+            {/* Ações e Botão Amarelo com Brilho Suave */}
+            <div className="flex flex-wrap items-center justify-center gap-4 pt-2 lg:justify-start">
+              <a
+                href="#cardapio"
+                className="group relative inline-flex items-center gap-3 rounded-2xl bg-[#facc15] px-8 py-4 font-display text-sm sm:text-base font-black uppercase tracking-wider text-[#090b10] shadow-[0_0_35px_rgba(250,204,21,0.45)] transition-all duration-300 hover:scale-105 hover:bg-amber-300 hover:shadow-[0_0_50px_rgba(250,204,21,0.65)] active:scale-95"
+              >
+                <ShoppingBag className="h-5 w-5" />
+                <span>Explorar Cardápio</span>
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </a>
+
+              <a
+                href="#ofertas"
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/5 px-6 py-4 font-display text-sm sm:text-base font-extrabold uppercase tracking-wider text-white backdrop-blur-xl transition-all duration-300 hover:border-[#facc15]/60 hover:bg-white/10 hover:text-[#facc15]"
+              >
+                <Flame className="h-4 w-4 text-[#facc15]" />
+                <span>Ver Ofertas 🔥</span>
+              </a>
+            </div>
+
+            {/* Badges de Confiança */}
+            <div className="pt-4 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-[#94a3b8] lg:justify-start">
+              <span className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#121622]/80 px-3 py-1.5">
+                <Snowflake className="h-4 w-4 text-cyan-400" /> Trincando de Gelada
+              </span>
+              <span className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#121622]/80 px-3 py-1.5">
+                <Clock className="h-4 w-4 text-[#facc15]" /> Aberto todos os dias até as 02h
+              </span>
+              <span className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#121622]/80 px-3 py-1.5">
+                <Bike className="h-4 w-4 text-emerald-400" /> Entrega em 30-45 min
+              </span>
+            </div>
+          </div>
+
+          {/* Coluna Visual: Garrafas em Destaque & Fachada Profissional */}
+          <div className="relative mx-auto w-full max-w-lg lg:col-span-5">
+            <div className="relative aspect-square w-full rounded-3xl overflow-hidden border border-white/15 bg-gradient-to-b from-[#181d2a] to-[#0a0d14] p-3 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+              <img
+                src={fachada.url}
+                alt="Willian Adega Elétrica - Marsilac"
+                loading="eager"
+                className="h-full w-full rounded-2xl object-cover transition-transform duration-700 hover:scale-105"
+              />
+              <div className="absolute inset-0 rounded-2xl bg-gradient-to-t from-[#07090e] via-transparent to-transparent opacity-60" />
+
+              {/* Card Flutuante de Status */}
+              <div className="absolute bottom-6 left-6 right-6 rounded-2xl border border-white/15 bg-[#0b0e17]/90 p-4 shadow-2xl backdrop-blur-xl">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#facc15] text-[#090b10] font-black">
+                      ⚡
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#facc15]">
+                        Adega Online
+                      </p>
+                      <p className="text-sm font-extrabold text-white">
+                        Prontos para Enviar
+                      </p>
+                    </div>
+                  </div>
+                  <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-black text-emerald-400">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                    ABERTO
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* ============================================================ */}
-      {/* 2. DESIGN MODULAR (BENTO GRID) - DIFERENCIAIS DA ADEGA       */}
+      {/* 3. CATEGORIAS MUITO MAIS BONITAS (CARDS COM ZOOM & EXPLORAR)  */}
       {/* ============================================================ */}
-      <BentoGrid
-        onSelectRegion={(regName) => {
-          const found = shippingRates.find(
-            (r) => r.name.toLowerCase() === regName.toLowerCase(),
-          );
-          selectRegion(regName, found);
-          scrollToSection("cardapio");
-          toast.success(`Região de entrega selecionada: ${regName} (${brl(found?.price ?? 0)})`);
-        }}
-      />
-
-      {/* ============================================================ */}
-      {/* CARDÁPIO COM FILTRO DE CATEGORIAS, BUSCA E SOFT UI CARDS     */}
-      {/* ============================================================ */}
-      <section id="cardapio" className="mx-auto max-w-6xl scroll-mt-24 px-5 pb-24">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl text-foreground">
-              Cardápio de Bebidas
-            </h2>
-            <p className="text-xs text-muted-foreground sm:text-sm">
-              Escolha suas bebidas favoritas, trincando de geladas e prontas para entrega.
-            </p>
+      <section id="categorias" className="scroll-mt-24 border-t border-white/10 bg-[#0a0d14]/60 py-16 sm:py-20 px-4 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-10 text-center sm:text-left flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#facc15]/30 bg-[#facc15]/10 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#facc15]">
+                <Sparkles className="h-3.5 w-3.5" /> Variedade Premium
+              </div>
+              <h2 className="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                Categorias em Destaque
+              </h2>
+              <p className="mt-2 text-sm sm:text-base text-[#94a3b8]">
+                Navegue pelas nossas melhores seleções com imagens profissionais e navegação fluida.
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            {(search || cat !== "Todos") && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch("");
-                  setCat("Todos");
-                }}
-                className="rounded-full border border-primary/50 bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary transition hover:bg-primary/20"
+
+          {/* Grid de Categorias Visuais Grandes */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {VISUAL_CATEGORIES.map((catItem) => (
+              <div
+                key={catItem.name}
+                onClick={() => pickCat(catItem.query)}
+                className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/10 bg-[#0e121b] p-6 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1.5 cursor-pointer ${catItem.border} ${catItem.glow}`}
               >
-                Limpar filtros ✕
-              </button>
-            )}
-            <span className="rounded-full border border-border/80 bg-card/80 px-3 py-1 text-xs font-bold text-muted-foreground">
-              {list.length} {list.length === 1 ? "item disponível" : "itens disponíveis"}
-            </span>
+                <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${catItem.color} opacity-40 transition-opacity group-hover:opacity-80`} />
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-4xl transition-transform duration-300 group-hover:scale-125">
+                      {catItem.icon}
+                    </span>
+                    <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      {catItem.badge}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-5 font-display text-xl font-extrabold text-white group-hover:text-[#facc15] transition-colors">
+                    {catItem.name}
+                  </h3>
+                  <p className="mt-1 text-xs text-[#94a3b8]">
+                    {catItem.subtitle}
+                  </p>
+                </div>
+
+                <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs font-bold text-[#facc15]">
+                  <span>Explorar bebidas</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
+      </section>
 
-        {/* Barra de Categorias com Setas e Arraste por Toque/Mouse */}
-        <div className="mt-5 space-y-2.5">
-          <div className="relative flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => scrollCategoriesBy(-260)}
-              aria-label="Rolar categorias para a esquerda"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-border/80 bg-card/90 text-foreground shadow-sm transition-all duration-200 hover:border-primary hover:text-primary hover:scale-105"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-
-            <div
-              ref={catScrollRef}
-              onMouseDown={(e) => {
-                const el = catScrollRef.current;
-                if (!el) return;
-                isDraggingCat.current = true;
-                dragStartX.current = e.pageX - el.offsetLeft;
-                dragStartScrollLeft.current = el.scrollLeft;
-              }}
-              onMouseLeave={() => {
-                isDraggingCat.current = false;
-              }}
-              onMouseUp={() => {
-                isDraggingCat.current = false;
-              }}
-              onMouseMove={(e) => {
-                if (!isDraggingCat.current) return;
-                const el = catScrollRef.current;
-                if (!el) return;
-                e.preventDefault();
-                const x = e.pageX - el.offsetLeft;
-                const walk = (x - dragStartX.current) * 1.5;
-                el.scrollLeft = dragStartScrollLeft.current - walk;
-              }}
-              className="no-scrollbar flex flex-1 cursor-grab select-none gap-2.5 overflow-x-auto py-1 active:cursor-grabbing"
-            >
-              {chips.map(({ name, icon: Icon }) => (
-                <Button
-                  variant="ghost"
-                  key={name}
-                  onClick={() => setCat(name)}
-                  className={`flex shrink-0 items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-bold transition-all duration-200 ${
-                    cat === name
-                      ? "border-primary bg-electric text-primary-foreground shadow-sm"
-                      : "border-border/80 bg-card/90 hover:border-primary/70"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" /> {name}
-                </Button>
-              ))}
+      {/* ============================================================ */}
+      {/* 4. SEÇÃO ESPECIAL DE PROMOÇÕES (OFERTAS QUE NÃO DÃO PRA PERDER)*/}
+      {/* ============================================================ */}
+      <section id="ofertas" className="scroll-mt-24 border-t border-white/10 bg-gradient-to-b from-[#0b0e17] via-[#07090e] to-[#07090e] py-16 sm:py-24 px-4 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/40 bg-rose-500/10 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-rose-400">
+                <Flame className="h-4 w-4 text-rose-500" />
+                Preços Imbatíveis
+              </div>
+              <h2 className="mt-3 font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">
+                🔥 OFERTAS QUE NÃO DÃO PRA PERDER
+              </h2>
+              <p className="mt-2 text-sm sm:text-base text-[#94a3b8]">
+                Combos de cervejas, promoções de whisky, ofertas relâmpago e descontos especiais.
+              </p>
             </div>
-
-            <button
-              type="button"
-              onClick={() => scrollCategoriesBy(260)}
-              aria-label="Rolar categorias para a direita"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-border/80 bg-card/90 text-foreground shadow-sm transition-all duration-200 hover:border-primary hover:text-primary hover:scale-105"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
           </div>
-        </div>
 
-        {/* Grid de Produtos com Soft UI e Micro-interações */}
-        {list.length === 0 ? (
-          <div className="mt-12 rounded-3xl border border-dashed border-border/80 bg-card/60 p-12 text-center backdrop-blur-md">
-            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-secondary/80 text-muted-foreground">
-              <Search className="h-8 w-8" />
-            </div>
-            <h3 className="mt-4 font-display text-lg font-extrabold text-foreground">
-              Nenhuma bebida encontrada
-            </h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-              Não encontramos resultados para &ldquo;{search}&rdquo;. Tente buscar por outro termo ou
-              limpe os filtros.
-            </p>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSearch("");
-                setCat("Todos");
-              }}
-              className="mt-6 rounded-full font-bold"
-            >
-              Ver todas as bebidas
-            </Button>
-          </div>
-        ) : (
-          <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-            {list.map((p) => {
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {promoProducts.map((p) => {
               const q = cart[p.id] ?? 0;
-              const stock = p.stock_quantity ?? 100;
-              const isOutOfStock = stock <= 0;
               return (
                 <div
                   key={p.id}
-                  className={`group relative flex flex-col rounded-3xl border bg-card/90 p-4 shadow-sm backdrop-blur-md transition-all duration-300 hover-lift ${
-                    isOutOfStock
-                      ? "border-border/60 opacity-75"
-                      : "border-border/80 hover:border-primary/70 hover:shadow-2xl hover:shadow-primary/5"
-                  }`}
+                  className="group relative flex flex-col justify-between rounded-3xl border border-white/10 bg-[#0e121b]/90 p-5 shadow-lg backdrop-blur-xl transition-all duration-300 hover:border-[#facc15]/60 hover:shadow-[0_0_30px_rgba(250,204,21,0.2)]"
                 >
-                  {isOutOfStock && (
-                    <span className="absolute right-3 top-3 z-10 rounded-full bg-destructive/90 px-2.5 py-0.5 text-xs font-bold text-destructive-foreground shadow-sm">
-                      Indisponível
-                    </span>
-                  )}
-                  <div className="relative overflow-hidden rounded-2xl bg-secondary/20">
+                  <span className="absolute left-4 top-4 z-10 rounded-full bg-rose-600 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white shadow-md">
+                    {p.discountBadge}
+                  </span>
+
+                  {/* Foto da Bebida com Container Arredondado Branco Limpo */}
+                  <div className="relative mt-6 overflow-hidden rounded-2xl bg-white p-4 flex items-center justify-center">
                     <ProductPhoto
                       url={p.image_url}
                       name={p.name}
-                      className={`aspect-square w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 ${
-                        isOutOfStock ? "grayscale-[40%]" : ""
-                      }`}
+                      className="aspect-square h-44 w-auto object-contain transition-transform duration-500 group-hover:scale-110"
                     />
                   </div>
-                  <h3 className="mt-4 font-sans text-base font-bold text-foreground transition-colors group-hover:text-primary">
-                    {p.name}
-                  </h3>
-                  <p className="text-sm text-muted-foreground line-clamp-2">{p.description}</p>
-                  <div className="mt-auto flex items-center justify-between pt-4">
-                    <span className="text-lg font-extrabold text-foreground">{brl(p.price)}</span>
-                    {isOutOfStock ? (
-                      <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-muted-foreground">
-                        Indisponível
+
+                  <div className="mt-4 flex-1">
+                    <h3 className="font-display text-base font-extrabold text-white group-hover:text-[#facc15] transition-colors">
+                      {p.name}
+                    </h3>
+                    <p className="mt-1 text-xs text-[#94a3b8] line-clamp-2">
+                      {p.description || "Bebida original trincando de gelada, pronta para consumo."}
+                    </p>
+                  </div>
+
+                  {/* Preços Destacados em Amarelo com Valor Original Tachado */}
+                  <div className="mt-4 pt-3 border-t border-white/10 flex items-end justify-between">
+                    <div>
+                      <span className="block text-xs line-through text-[#64748b]">
+                        {brl(p.originalPrice)}
                       </span>
-                    ) : q === 0 ? (
-                      <Button
-                        variant="ghost"
+                      <span className="text-2xl font-black text-[#facc15] tracking-tight">
+                        {brl(p.price)}
+                      </span>
+                    </div>
+
+                    {q === 0 ? (
+                      <button
+                        type="button"
                         onClick={() => change(p.id, 1)}
-                        aria-label={`Adicionar ${p.name}`}
-                        className="grid h-9 w-9 place-items-center rounded-full bg-electric text-primary-foreground shadow-sm transition-all duration-200 hover:scale-110 active:scale-95"
+                        className="flex items-center gap-1.5 rounded-xl bg-[#facc15] hover:bg-amber-300 text-[#090b10] px-3.5 py-2 text-xs font-black transition-transform duration-200 hover:scale-105 active:scale-95 cursor-pointer shadow-md"
                       >
-                        <Plus className="h-5 w-5" />
-                      </Button>
+                        <Plus className="h-4 w-4" />
+                        <span>Adicionar</span>
+                      </button>
                     ) : (
-                      <div className="flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary/80 p-0.5 shadow-inner">
-                        <Button
-                          variant="ghost"
+                      <div className="flex items-center gap-1 rounded-xl border border-white/20 bg-[#161b26] p-1">
+                        <button
+                          type="button"
                           onClick={() => change(p.id, -1)}
-                          aria-label="Remover"
-                          className="grid h-8 w-8 place-items-center rounded-full transition hover:bg-background/80"
+                          className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white hover:bg-white/20 transition"
+                          aria-label="Diminuir quantidade"
                         >
-                          <Minus className="h-4 w-4" />
-                        </Button>
-                        <span className="w-5 text-center text-sm font-extrabold">{q}</span>
-                        <Button
-                          variant="ghost"
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-6 text-center text-xs font-black text-[#facc15]">
+                          {q}
+                        </span>
+                        <button
+                          type="button"
                           onClick={() => change(p.id, 1)}
-                          aria-label="Adicionar"
-                          className="grid h-8 w-8 place-items-center rounded-full text-primary transition hover:bg-background/80"
+                          className="grid h-7 w-7 place-items-center rounded-lg bg-[#facc15] text-[#090b10] hover:bg-amber-300 transition"
+                          aria-label="Aumentar quantidade"
                         >
-                          <Plus className="h-4 w-4" />
-                        </Button>
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     )}
                   </div>
@@ -999,247 +1041,432 @@ function Index() {
               );
             })}
           </div>
-        )}
+        </div>
       </section>
 
       {/* ============================================================ */}
-      {/* RODAPÉ MODERNO COM LOGO, SOBRE NÓS, MAPA, WHATSAPP E INSTAGRAM */}
+      {/* 5. CARDÁPIO COMPLETO DE BEBIDAS COM BUSCA E FILTROS           */}
       {/* ============================================================ */}
-      <footer id="sobre" className="scroll-mt-20 border-t border-border/70 bg-card/60 backdrop-blur-xl">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-4">
+      <section id="cardapio" className="scroll-mt-24 border-t border-white/10 py-16 sm:py-20 px-4 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="font-display text-2xl font-black uppercase tracking-tight text-white sm:text-4xl">
+                Cardápio de Bebidas
+              </h2>
+              <p className="mt-1 text-xs text-[#94a3b8] sm:text-sm">
+                Escolha suas bebidas favoritas, trincando de geladas e prontas para entrega.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {(search || cat !== "Todos") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setCat("Todos");
+                  }}
+                  className="rounded-xl border border-[#facc15]/50 bg-[#facc15]/10 px-3 py-1.5 text-xs font-bold text-[#facc15] transition hover:bg-[#facc15]/20"
+                >
+                  Limpar filtros ✕
+                </button>
+              )}
+              <span className="rounded-xl border border-white/10 bg-[#0e121b] px-3.5 py-1.5 text-xs font-bold text-[#94a3b8]">
+                {list.length} {list.length === 1 ? "bebida disponível" : "bebidas disponíveis"}
+              </span>
+            </div>
+          </div>
+
+          {/* Barra de Busca Inteligente com Atalho */}
+          <div className="mt-6 flex flex-col sm:flex-row gap-3">
+            <label className="flex flex-1 items-center gap-3 rounded-2xl border border-white/10 bg-[#0e121b] px-4 py-3 shadow-inner focus-within:border-[#facc15] focus-within:ring-2 focus-within:ring-[#facc15]/20">
+              <Search className="h-5 w-5 shrink-0 text-[#94a3b8]" />
+              <input
+                ref={searchInputRef}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Busque por cerveja, whisky, energético, gelo, destilados... (Pressione / ou Ctrl+K)"
+                aria-label="Buscar produtos na adega"
+                className="w-full bg-transparent text-sm font-medium text-white placeholder:text-[#64748b] outline-none"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="text-[#94a3b8] hover:text-white"
+                  aria-label="Limpar busca"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </label>
+          </div>
+
+          {/* Chips de Categorias */}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {chips.map(({ name, icon: Icon }) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => setCat(name)}
+                className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                  cat === name
+                    ? "border-[#facc15] bg-[#facc15] text-[#090b10] shadow-[0_2px_15px_rgba(250,204,21,0.3)] font-black"
+                    : "border-white/10 bg-[#0e121b] text-[#94a3b8] hover:text-white hover:border-white/20"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{name}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Grid de Produtos com Fotos Maiores e Controles Diretos de Quantidade */}
+          {list.length === 0 ? (
+            <div className="mt-12 rounded-3xl border border-dashed border-white/10 bg-[#0e121b]/50 p-12 text-center backdrop-blur-md">
+              <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-[#161a24] text-[#94a3b8]">
+                <Search className="h-8 w-8" />
+              </div>
+              <h3 className="mt-4 font-display text-lg font-extrabold text-white">
+                Nenhuma bebida encontrada
+              </h3>
+              <p className="mx-auto mt-2 max-w-sm text-sm text-[#94a3b8]">
+                Não encontramos resultados para &ldquo;{search}&rdquo;. Tente buscar por outro termo ou limpe os filtros.
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSearch("");
+                  setCat("Todos");
+                }}
+                className="mt-6 rounded-xl font-bold border-white/20 text-white hover:bg-white/10"
+              >
+                Ver todas as bebidas
+              </Button>
+            </div>
+          ) : (
+            <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {list.map((p) => {
+                const q = cart[p.id] ?? 0;
+                const stock = p.stock_quantity ?? 100;
+                const isOutOfStock = stock <= 0;
+                return (
+                  <div
+                    key={p.id}
+                    className={`group relative flex flex-col justify-between rounded-2xl border bg-[#0e121b]/95 p-3.5 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-[#facc15]/70 hover:shadow-[0_8px_25px_rgba(0,0,0,0.5)] ${
+                      isOutOfStock ? "border-white/5 opacity-60" : "border-white/10"
+                    }`}
+                  >
+                    {isOutOfStock && (
+                      <span className="absolute right-2.5 top-2.5 z-10 rounded-md bg-rose-600/90 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                        Esgotado
+                      </span>
+                    )}
+
+                    {/* Foto da Garrafa/Lata em Container Branco Redondo Limpo */}
+                    <div className="relative overflow-hidden rounded-xl bg-white p-3 flex items-center justify-center">
+                      <ProductPhoto
+                        url={p.image_url}
+                        name={p.name}
+                        className={`aspect-square h-36 w-auto object-contain transition-transform duration-500 group-hover:scale-105 ${
+                          isOutOfStock ? "grayscale" : ""
+                        }`}
+                      />
+                    </div>
+
+                    <div className="mt-3 flex-1">
+                      <h3 className="font-sans text-xs sm:text-sm font-bold text-white group-hover:text-[#facc15] transition-colors line-clamp-1">
+                        {p.name}
+                      </h3>
+                      <p className="text-[11px] text-[#94a3b8] line-clamp-1 mt-0.5">
+                        {p.description || p.category}
+                      </p>
+                    </div>
+
+                    {/* Preço em Amarelo Elétrico e Controles de Quantidade */}
+                    <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between">
+                      <span className="text-base sm:text-lg font-black text-[#facc15]">
+                        {brl(p.price)}
+                      </span>
+
+                      {isOutOfStock ? (
+                        <span className="text-[10px] font-bold text-[#64748b]">
+                          Indisponível
+                        </span>
+                      ) : q === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => change(p.id, 1)}
+                          aria-label={`Adicionar ${p.name}`}
+                          className="grid h-8 w-8 place-items-center rounded-xl bg-[#facc15] text-[#090b10] shadow-sm transition-transform duration-200 hover:scale-110 active:scale-95 cursor-pointer font-black"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-1 rounded-xl border border-white/20 bg-[#161b26] p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => change(p.id, -1)}
+                            className="grid h-6 w-6 place-items-center rounded-lg bg-white/10 text-white hover:bg-white/20 transition"
+                            aria-label="Remover"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="w-5 text-center text-xs font-black text-[#facc15]">
+                            {q}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => change(p.id, 1)}
+                            className="grid h-6 w-6 place-items-center rounded-lg bg-[#facc15] text-[#090b10] hover:bg-amber-300 transition"
+                            aria-label="Adicionar mais"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ============================================================ */}
+      {/* 6. DIFERENCIAIS BENTO GRID (POR QUE COMPRAR CONOSCO)          */}
+      {/* ============================================================ */}
+      <section id="diferenciais" className="scroll-mt-24 border-t border-white/10 bg-[#0a0d14]/60 py-12">
+        <BentoGrid
+          onSelectRegion={(regName) => {
+            const found = shippingRates.find(
+              (r) => r.name.toLowerCase() === regName.toLowerCase(),
+            );
+            selectRegion(regName, found);
+            scrollToSection("cardapio");
+            toast.success(`Região de entrega selecionada: ${regName} (${brl(found?.price ?? 0)})`);
+          }}
+        />
+      </section>
+
+      {/* ============================================================ */}
+      {/* 7. INSTAGRAM & REDES SOCIAIS                                 */}
+      {/* ============================================================ */}
+      <section className="border-t border-white/10 bg-gradient-to-b from-[#07090e] to-[#0a0d14] py-16 px-4 sm:px-6">
+        <div className="mx-auto max-w-7xl text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-pink-500/30 bg-pink-500/10 px-4 py-1.5 text-xs font-extrabold text-pink-400">
+            <span>📷 Comunidade Adega Elétrica</span>
+          </div>
+          <h2 className="mt-3 font-display text-3xl sm:text-4xl font-extrabold text-white">
+            Siga-nos no Instagram
+          </h2>
+          <p className="mt-2 text-sm sm:text-base text-[#94a3b8]">
+            Acompanhe nossas promoções diárias, novos rótulos e bastidores no canal oficial.
+          </p>
+          <div className="mt-6">
+            <a
+              href={INSTAGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#f09433] via-[#dc2743] to-[#bc1888] px-6 py-3 font-display text-sm font-bold text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
+            >
+              <span>Seguir {INSTAGRAM_HANDLE}</span>
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================================ */}
+      {/* 8. RODAPÉ COMPLETO                                           */}
+      {/* ============================================================ */}
+      <footer id="sobre" className="scroll-mt-20 border-t border-white/10 bg-[#05070a] py-14 px-4 sm:px-6 text-sm text-[#94a3b8]">
+        <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-4">
           {/* Coluna 1: Logo & Identidade */}
           <div className="space-y-4">
-            <Link
-              to="/"
-              onClick={scrollToTop}
-              title="Voltar ao topo do site"
-              className="inline-flex items-center gap-3 transition hover:opacity-90"
-            >
-              <span className="grid h-12 w-12 place-items-center rounded-2xl border-2 border-primary bg-bolt font-display text-xl text-foreground shadow-glow">
-                W
-              </span>
-              <div>
-                <span className="block font-display text-base font-extrabold tracking-tight text-foreground">
-                  WILLIAN <span className="text-electric">ADEGA ELÉTRICA</span>
-                </span>
-                <span className="block text-xs text-muted-foreground">
-                  Sede de quê? A gente resolve agora.
-                </span>
-              </div>
-            </Link>
-            <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-              Cervejas, destilados, vinhos, energéticos e gelo com entrega rápida e atendimento de
-              primeira todos os dias.
+            {logo}
+            <p className="text-xs leading-relaxed">
+              Cervejas trincando de geladas, destilados, combos, energéticos e gelo com entrega rápida e atendimento de primeira todos os dias.
             </p>
             <button
               type="button"
               onClick={scrollToTop}
-              className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#facc15] hover:underline"
             >
               ↑ Voltar ao topo
             </button>
           </div>
 
-          {/* Coluna 2: Sobre Nós & Horários */}
+          {/* Coluna 2: Horários & Funcionamento */}
           <div className="space-y-3">
-            <h3 className="font-display text-base font-extrabold uppercase tracking-wider text-foreground">
-              Sobre Nós
+            <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-white">
+              Horário de Funcionamento
             </h3>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              A <strong className="text-foreground">Willian Adega Elétrica</strong> nasceu para
-              levar as melhores bebidas sempre trincando de geladas direto até você, com rapidez,
-              preço justo e variedade completa para o seu momento.
+            <p className="text-xs leading-relaxed">
+              Segunda a Domingo: <strong className="text-white">10h00 às 02h00</strong>
             </p>
-            <p className="text-xs text-muted-foreground/90 font-medium">
-              <Clock className="mr-1 inline h-3.5 w-3.5 text-primary" />
-              Aberto todos os dias, das 10h às 02h.
+            <p className="text-xs leading-relaxed text-[#94a3b8]">
+              Entrega em domicílio e retirada no balcão da loja física em Marsilac.
             </p>
           </div>
 
-          {/* Coluna 3: Local de Entrega & Mapa */}
+          {/* Coluna 3: Localização & Retirada */}
           <div className="space-y-3">
-            <h3 className="font-display text-base font-extrabold uppercase tracking-wider text-foreground">
-              Localização & Retirada
+            <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-white">
+              Endereço Físico
             </h3>
-            <div className="space-y-1 text-sm text-muted-foreground">
-              <p className="font-bold text-foreground flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-primary shrink-0" />
-                <span>{STORE_ADDRESS}</span>
-              </p>
-              <p className="text-xs pl-5.5">Marsilac, São Paulo - SP</p>
-              <p className="text-xs pl-5.5">CEP: 04895-260</p>
-            </div>
+            <p className="text-xs font-bold text-white flex items-center gap-1.5">
+              <MapPin className="h-4 w-4 text-[#facc15] shrink-0" />
+              <span>{STORE_ADDRESS}</span>
+            </p>
+            <p className="text-xs pl-5.5">Marsilac, São Paulo - SP</p>
             <div className="pt-1">
               <a
                 href={STORE_MAPS_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group inline-flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3.5 py-2 text-xs font-bold text-primary transition hover:bg-primary/20 hover:border-primary"
-                title="Abrir no Google Maps"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#facc15] hover:underline"
               >
-                <MapPin className="h-3.5 w-3.5" />
-                <span>Abrir no Google Maps</span>
-                <ExternalLink className="h-3 w-3 opacity-70 group-hover:opacity-100" />
+                <span>Ver no Google Maps</span>
+                <ExternalLink className="h-3 w-3" />
               </a>
             </div>
           </div>
 
-          {/* Coluna 4: Contato (WhatsApp & Instagram) */}
+          {/* Coluna 4: Canais de Atendimento */}
           <div className="space-y-3">
-            <h3 className="font-display text-base font-extrabold uppercase tracking-wider text-foreground">
-              Fale Conosco & Redes
+            <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-white">
+              Atendimento Direto
             </h3>
-            <p className="text-sm text-muted-foreground">
-              Tire dúvidas, acompanhe novidades ou faça seu pedido pelos nossos canais oficiais:
+            <p className="text-xs">
+              WhatsApp: <strong className="text-white">{WHATSAPP_DISPLAY}</strong>
             </p>
-            <div className="flex flex-col gap-2.5 pt-1">
+            <div className="flex gap-2 pt-2">
               <a
                 href={`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent("Olá! Vim pelo site da Willian Adega Elétrica.")}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-3 rounded-2xl border border-border/80 bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition-all duration-200 hover:border-[#25D366] hover:text-[#25D366] hover:scale-[1.02]"
+                className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-400 hover:bg-emerald-500/20"
               >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#25D366]/15 text-[#25D366]">
-                  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
-                    <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.126.556 4.124 1.529 5.856l-1.529 5.584 5.729-1.503c1.693.922 3.633 1.449 5.697 1.449 6.627 0 12-5.373 12-12s-5.373-12-11.426-11.386z" />
-                  </svg>
-                </span>
-                <div>
-                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    WhatsApp
-                  </span>
-                  <span>{WHATSAPP_DISPLAY}</span>
-                </div>
-              </a>
-
-              <a
-                href={INSTAGRAM_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-3 rounded-2xl border border-border/80 bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition-all duration-200 hover:border-pink-500 hover:text-pink-400 hover:scale-[1.02]"
-              >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-tr from-[#f09433]/20 via-[#dc2743]/20 to-[#bc1888]/20 text-pink-400">
-                  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
-                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
-                  </svg>
-                </span>
-                <div>
-                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Instagram
-                  </span>
-                  <span>{INSTAGRAM_HANDLE}</span>
-                </div>
+                <Bike className="h-3.5 w-3.5" /> Chamar WhatsApp
               </a>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-border/50 py-5 text-center text-xs text-muted-foreground">
-          © {new Date().getFullYear()} Willian Adega Elétrica · {STORE_ADDRESS}, Marsilac · Venda proibida para menores de 18
-          anos · Beba com moderação
+        <div className="mx-auto mt-12 max-w-7xl border-t border-white/10 pt-6 text-center text-xs text-[#64748b]">
+          © {new Date().getFullYear()} Willian Adega Elétrica · CNPJ e Operação Local em Marsilac, São Paulo - SP · Venda proibida para menores de 18 anos · Beba com moderação
         </div>
       </footer>
 
-      {/* Drawer / Carrinho Lateral com Glassmorphism e Soft UI */}
+      {/* ============================================================ */}
+      {/* DRAWER / CARRINHO LATERAL COM GLASSMORPHISM E SOFT UI        */}
+      {/* ============================================================ */}
       {open && (
         <div
-          className="fixed inset-0 z-40 flex justify-end bg-background/70 backdrop-blur-md animate-in fade-in"
+          className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm animate-in fade-in"
           onClick={() => setOpen(false)}
         >
           <aside
-            className="flex h-full w-full max-w-sm flex-col border-l border-border/80 bg-card/95 p-6 shadow-2xl backdrop-blur-xl animate-in slide-in-from-right"
+            className="flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#0e121b] p-6 shadow-2xl backdrop-blur-2xl animate-in slide-in-from-right"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-extrabold text-foreground">Seu Pedido</h2>
-              <Button
-                variant="ghost"
-                size="icon"
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <div>
+                <h2 className="font-display text-xl font-extrabold text-white">Sua Sacola</h2>
+                <p className="text-xs text-[#94a3b8]">{count} item(s) selecionado(s)</p>
+              </div>
+              <button
                 onClick={() => setOpen(false)}
                 aria-label="Fechar carrinho"
-                className="rounded-full"
+                className="grid h-8 w-8 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
               >
                 <X className="h-5 w-5" />
-              </Button>
+              </button>
             </div>
-            <div className="mt-6 flex-1 space-y-4 overflow-y-auto">
+
+            <div className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1">
               {items.length === 0 && (
-                <div className="py-12 text-center">
-                  <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary text-muted-foreground">
+                <div className="py-16 text-center">
+                  <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white/5 text-[#94a3b8]">
                     <ShoppingCart className="h-6 w-6" />
                   </div>
-                  <p className="mt-3 text-sm text-muted-foreground">Seu carrinho está vazio.</p>
+                  <p className="mt-3 text-sm font-semibold text-white">Seu carrinho está vazio.</p>
+                  <p className="text-xs text-[#94a3b8] mt-1">Adicione algumas bebidas trincando de geladas!</p>
                 </div>
               )}
+
               {items.map((i) => (
                 <div
                   key={i.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-background/60 p-2.5"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#141824] p-3"
                 >
-                  <ProductPhoto url={i.image_url} name={i.name} className="h-12 w-12 rounded-xl" />
+                  <ProductPhoto url={i.image_url} name={i.name} className="h-12 w-12 rounded-xl object-contain bg-white p-1" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold truncate text-foreground">{i.name}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs font-bold truncate text-white">{i.name}</p>
+                    <p className="text-[11px] font-extrabold text-[#facc15]">
                       {brl(i.price)} {i.description ? `· ${i.description}` : ""}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5 rounded-full border border-border/80 bg-secondary/80 p-0.5">
-                    <Button
-                      variant="ghost"
+                  <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-[#0a0d14] p-1">
+                    <button
+                      type="button"
                       onClick={() => change(i.id, -1)}
-                      className="grid h-7 w-7 place-items-center rounded-full"
+                      className="grid h-6 w-6 place-items-center rounded-lg bg-white/10 text-white hover:bg-white/20"
                       aria-label="Diminuir"
                     >
-                      <Minus className="h-3.5 w-3.5" />
-                    </Button>
-                    <span className="w-4 text-center text-xs font-extrabold">{i.qty}</span>
-                    <Button
-                      variant="ghost"
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <span className="w-5 text-center text-xs font-black text-[#facc15]">{i.qty}</span>
+                    <button
+                      type="button"
                       onClick={() => change(i.id, 1)}
-                      className="grid h-7 w-7 place-items-center rounded-full text-primary"
+                      className="grid h-6 w-6 place-items-center rounded-lg bg-[#facc15] text-[#090b10] hover:bg-amber-300"
                       aria-label="Aumentar"
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                    </Button>
+                      <Plus className="h-3 w-3" />
+                    </button>
                   </div>
                 </div>
               ))}
+
               {suggestions.length > 0 && (
-                <section className="border-t border-border/60 pt-4">
-                  <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Combina com sua escolha
+                <section className="border-t border-white/10 pt-4 mt-4">
+                  <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#94a3b8]">
+                    Combina com seu pedido:
                   </h3>
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     {suggestions.map((p) => (
                       <div
                         key={p.id}
-                        className="flex items-center gap-3 rounded-2xl border border-border/60 bg-background/50 p-2"
+                        className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#141824]/80 p-2"
                       >
-                        <ProductPhoto url={p.image_url} name={p.name} className="h-10 w-10 rounded-xl" />
+                        <ProductPhoto url={p.image_url} name={p.name} className="h-10 w-10 rounded-lg bg-white p-0.5 object-contain" />
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold truncate text-foreground">{p.name}</p>
-                          <p className="text-[11px] font-extrabold text-primary">{brl(p.price)}</p>
+                          <p className="text-xs font-bold truncate text-white">{p.name}</p>
+                          <p className="text-[11px] font-black text-[#facc15]">{brl(p.price)}</p>
                         </div>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          aria-label={`Adicionar ao carrinho ${p.name}`}
-                          title="Adicionar ao carrinho"
+                        <button
+                          type="button"
                           onClick={() => change(p.id, 1)}
-                          className="h-8 w-8 rounded-full border-border/70"
+                          className="grid h-7 w-7 place-items-center rounded-lg bg-[#facc15] text-[#090b10] hover:bg-amber-300 font-black cursor-pointer"
+                          title="Adicionar à sacola"
                         >
-                          <Plus className="h-4 w-4" />
-                        </Button>
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     ))}
                   </div>
                 </section>
               )}
             </div>
-            <div className="space-y-3 border-t border-border/80 pt-4">
-              {/* Seletor de Região / Frete no Carrinho */}
-              <div className="rounded-2xl border border-border/70 bg-background/60 p-3 space-y-2">
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+
+            {/* Rodapé do Carrinho com Região / Frete e Checkout */}
+            <div className="space-y-3 border-t border-white/10 pt-4">
+              <div className="rounded-2xl border border-white/10 bg-[#141824] p-3 space-y-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#94a3b8]">
                   Região de Entrega (Frete)
                 </label>
                 <select
@@ -1251,60 +1478,58 @@ function Index() {
                     );
                     selectRegion(val, found);
                   }}
-                  className="h-9 w-full rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-foreground outline-none focus:border-primary"
+                  className="h-10 w-full rounded-xl border border-white/10 bg-[#0a0d14] px-3 text-xs font-bold text-white outline-none focus:border-[#facc15]"
                 >
                   {shippingRates.map((rate) => (
                     <option key={rate.id} value={rate.name}>
                       🛵 {rate.name} — {brl(rate.price)}
                     </option>
                   ))}
-                  <option value="retirada">🏪 Retirada na Loja — Grátis</option>
+                  <option value="retirada">🏪 Retirada no Balcão — Grátis</option>
                 </select>
-                <div className="flex justify-between text-xs text-muted-foreground pt-1">
-                  <span>Subtotal dos itens:</span>
-                  <span>{brl(total)}</span>
+                <div className="flex justify-between text-xs text-[#94a3b8] pt-1">
+                  <span>Subtotal:</span>
+                  <span className="text-white font-bold">{brl(total)}</span>
                 </div>
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>
-                    Frete ({selectedRegionName === "retirada" ? "Retirada" : selectedRate?.name}):
-                  </span>
-                  <span className="font-bold text-primary">
+                <div className="flex justify-between text-xs text-[#94a3b8]">
+                  <span>Frete ({selectedRegionName === "retirada" ? "Retirada" : selectedRate?.name}):</span>
+                  <span className="font-bold text-[#facc15]">
                     {selectedRegionName === "retirada" ? "Grátis" : brl(freightCost)}
                   </span>
                 </div>
               </div>
 
-              <div className="flex justify-between text-lg font-bold">
-                <span>Total</span>
-                <span className="font-extrabold text-primary">{brl(totalWithFreight)}</span>
+              <div className="flex justify-between items-baseline pt-1">
+                <span className="text-sm font-bold uppercase tracking-wider text-[#94a3b8]">Total:</span>
+                <span className="text-2xl font-black text-[#facc15]">{brl(totalWithFreight)}</span>
               </div>
+
               <Button
                 disabled={!items.length || pending}
                 onClick={() => {
                   setOpen(false);
                   navigate({ to: "/entrar" });
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-electric py-3.5 font-bold text-primary-foreground shadow-glow transition-all duration-200 hover:scale-[1.02] active:scale-98 disabled:opacity-40"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#facc15] hover:bg-amber-300 py-4 font-display font-black text-sm text-[#090b10] shadow-[0_0_25px_rgba(250,204,21,0.35)] transition-all duration-200 hover:scale-[1.02] active:scale-98 disabled:opacity-40 cursor-pointer"
               >
                 <ShoppingBag className="h-5 w-5" /> Finalizar no Site
               </Button>
+
               <Button
                 variant="outline"
                 disabled={!items.length || pending}
                 onClick={handleWhatsAppCheckout}
-                className="flex w-full items-center justify-center gap-2 rounded-full border-green-600/40 font-bold text-green-500 transition-all duration-200 hover:bg-green-600/10 hover:text-green-400"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300 font-bold text-xs py-3.5 transition cursor-pointer"
               >
-                Finalizar no WhatsApp
+                <Bike className="h-4 w-4" /> Finalizar no WhatsApp
               </Button>
             </div>
           </aside>
         </div>
       )}
 
-      {/* Modal de Permissão 18+ */}
+      {/* Modais Globais */}
       <AgeGateModal />
-
-      {/* Modal de Autenticação antes de abrir o carrinho */}
       <AuthGateModal
         open={authGateOpen}
         initialMode={authGateMode}
@@ -1316,15 +1541,11 @@ function Index() {
           }
         }}
       />
-
-      {/* Modal Minha Conta com dados do cadastro do cliente */}
       <AccountModal
         open={accountModalOpen}
         onClose={() => setAccountModalOpen(false)}
         onSignOut={handleSignOut}
       />
-
-      {/* Botões Flutuantes Instagram e WhatsApp */}
       <FloatingSocialButtons />
     </div>
   );

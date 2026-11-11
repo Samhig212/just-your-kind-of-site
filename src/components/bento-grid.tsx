@@ -153,27 +153,24 @@ export function BentoGrid({ onSelectRegion }: BentoGridProps) {
           </div>
         </div>
 
-        {/* Card 5: Confiança & Avaliação */}
+        {/* Card 5: Produtos Originais e Lacrados */}
         <div className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-border/80 bg-card/85 p-6 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-primary/60 hover:shadow-xl">
           <div>
-            <span className="grid h-12 w-12 place-items-center rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-400 shadow-sm transition-transform duration-300 group-hover:scale-110">
-              <Star className="h-6 w-6 fill-amber-400 text-amber-400" />
+            <span className="grid h-12 w-12 place-items-center rounded-2xl border border-primary/30 bg-primary/10 text-primary shadow-sm transition-transform duration-300 group-hover:scale-110">
+              <ShieldCheck className="h-6 w-6 text-primary" />
             </span>
             <h3 className="mt-5 font-display text-lg font-extrabold text-foreground sm:text-xl">
-              Qualidade & Confiança
+              Procedência 100% Original
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Atendimento de primeira, produtos originais lacrados e o carinho de quem é referência no bairro todos os dias até as 02h.
+              Bebidas com lacre de fábrica e distribuidores homologados. Atendimento de primeira todos os dias até as 02h.
             </p>
           </div>
 
           <div className="mt-6 flex items-center gap-2">
-            <div className="flex text-amber-400">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="h-4 w-4 fill-current" />
-              ))}
-            </div>
-            <span className="text-xs font-bold text-foreground">5.0 de Avaliação</span>
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">
+              <Sparkles className="h-3.5 w-3.5" /> Qualidade Garantida
+            </span>
           </div>
         </div>
       </div>
