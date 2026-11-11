@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#020408" />
+    </linearGradient>
+    <linearGradient id="boltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF066" />
+      <stop offset="50%" stop-color="#FACC15" />
+      <stop offset="100%" stop-color="#EAB308" />
+    </linearGradient>
+    <linearGradient id="blueGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Background Circle with border -->
+  <rect width="128" height="128" rx="28" fill="url(#bgGrad)" />
+  <rect x="2" y="2" width="124" height="124" rx="26" fill="none" stroke="#FACC15" stroke-width="2.5" stroke-opacity="0.4" />
+
+  <!-- Inner Blue Glow Badge for W -->
+  <circle cx="64" cy="64" r="46" fill="url(#blueGlow)" opacity="0.95" />
+  <circle cx="64" cy="64" r="46" fill="none" stroke="#60A5FA" stroke-width="1.5" opacity="0.8" />
+
+  <!-- Stylized Letter W -->
+  <path d="M40 44 L48 86 L64 56 L80 86 L88 44" 
+        fill="none" 
+        stroke="#FFFFFF" 
+        stroke-width="8" 
+        stroke-linecap="round" 
+        stroke-linejoin="round" />
+
+  <!-- Lightning Bolt overlay -->
+  <polygon points="76,28 58,66 70,66 52,100 84,56 70,56" 
+           fill="url(#boltGrad)" 
+           filter="url(#glow)" />
+</svg>

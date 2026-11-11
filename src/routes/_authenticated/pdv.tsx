@@ -39,7 +39,9 @@ import {
   Check,
   Ban,
   FileText,
+  CheckSquare,
 } from "lucide-react";
+import { ErpLayout } from "@/components/erp-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { ProductPhoto } from "@/components/product-photo";
@@ -470,202 +472,15 @@ function Pdv() {
   ];
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      {/* ============================================================ */}
-      {/* BARRA FIXA SUPERIOR MODERNA COM MENU ESTILO FILTRO           */}
-      {/* ============================================================ */}
-      <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-xl shadow-sm">
-        <div className="mx-auto flex max-w-[1700px] items-center justify-between px-4 py-2.5 sm:px-6">
-          {/* Logo & Marca do Caixa */}
-          <div className="flex items-center gap-3 select-none">
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-10 w-10 place-items-center rounded-xl border-2 border-primary bg-bolt font-display text-base text-foreground shadow-glow">
-                W
-              </span>
-              <div className="leading-tight">
-                <span className="font-display text-sm font-extrabold tracking-tight sm:text-base">
-                  PDV <span className="text-electric">ADEGA ELÉTRICA</span>
-                </span>
-                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1">
-                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Caixa Online
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Ações Rápidas + Menu Estilo Filtro de Tarefas */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Resumo Rápido de Vendas do Dia (1-click para abrir Agenda & Vendas) */}
-            <button
-              type="button"
-              onClick={() => setAgendaModalOpen(true)}
-              className="flex items-center gap-2.5 rounded-xl border border-border/80 bg-card/85 px-3 py-1.5 text-xs transition hover:border-primary shadow-sm hover:shadow-glow"
-              title="Abrir Vendas do Dia e Agenda do Ano"
-            >
-              <div className="grid h-7 w-7 place-items-center rounded-lg bg-primary/15 text-primary">
-                <Calendar className="h-4 w-4" />
-              </div>
-              <div className="text-left leading-tight">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                  Vendas do Dia
-                </span>
-                <span className="text-xs sm:text-sm font-black text-primary">{brl(dayTotal)}</span>
-              </div>
-              <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-extrabold text-foreground">
-                {sales.length}
-              </span>
-              {pendingSiteOrdersCount > 0 && (
-                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-black animate-pulse">
-                  {pendingSiteOrdersCount} novo(s)
-                </span>
-              )}
-            </button>
-
-            {/* MENU ESTILO FILTRO COM TODAS AS TAREFAS DA BARRA FIXA */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="flex items-center gap-2 rounded-xl border-2 border-primary/80 bg-electric px-3.5 py-2 text-xs sm:text-sm font-extrabold text-primary-foreground shadow-glow transition hover:opacity-95"
-                >
-                  <SlidersHorizontal className="h-4 w-4" />
-                  <span>Menu & Tarefas</span>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                onCloseAutoFocus={(e) => e.preventDefault()}
-                className="w-64 rounded-2xl border-border/80 bg-card/95 p-2 shadow-xl backdrop-blur-xl"
-              >
-                <DropdownMenuLabel className="px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                  Tarefas e Filtros do PDV
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem
-                  onSelect={() => setProductsModalOpen(true)}
-                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Package className="h-4 w-4 text-primary" />
-                    Produtos e Preços
-                  </span>
-                  <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-                    {products.length} itens
-                  </span>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  onSelect={() => setFreightModalOpen(true)}
-                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Bike className="h-4 w-4 text-primary" />
-                    Frete por Região
-                  </span>
-                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary">
-                    {shippingRates.length} regiões
-                  </span>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  onSelect={() => setStockModalOpen(true)}
-                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Boxes className="h-4 w-4 text-primary" />
-                    Controle de Estoque
-                  </span>
-                  {lowStockCount > 0 ? (
-                    <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-500">
-                      {lowStockCount} alertas
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-500">
-                      100% OK
-                    </span>
-                  )}
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  onSelect={() => setAgendaModalOpen(true)}
-                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Calendar className="h-4 w-4 text-primary" />
-                    Vendas & Agenda do Ano
-                  </span>
-                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary">
-                    {brl(dayTotal)}
-                  </span>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  onSelect={() => {
-                    setReportClient(selectedCustomer);
-                    setReportModalOpen(true);
-                  }}
-                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <FileText className="h-4 w-4 text-primary" />
-                    Relatório Mensal por Cliente
-                  </span>
-                  <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary">
-                    MySQL
-                  </span>
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem
-                  onSelect={() => navigate({ to: "/admin" })}
-                  className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <ExternalLink className="h-4 w-4 text-muted-foreground" />
-                    Painel Completo de Cadastros
-                  </span>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  onSelect={() => navigate({ to: "/" })}
-                  className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Store className="h-4 w-4 text-muted-foreground" />
-                    Ver Site Principal
-                  </span>
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem
-                  onSelect={signOut}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-destructive focus:text-destructive cursor-pointer"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sair do Caixa
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </header>
-
-      {/* ============================================================ */}
-      {/* CORPO DO PDV: CATÁLOGO MODERNO (ESQUERDA) + COMANDA (DIREITA)*/}
-      {/* ============================================================ */}
-      <div className="mx-auto flex-1 w-full max-w-[1700px] px-4 py-4 sm:px-6">
-        <div className="grid gap-5 lg:grid-cols-[1fr_400px] xl:grid-cols-[1fr_440px]">
-          {/* Coluna Esquerda: Categorias Arrastáveis e Grid de Produtos */}
+    <ErpLayout salesTotal={dayTotal}>
+      <div className="mx-auto w-full max-w-[1750px] pb-6">
+        <div className="grid gap-4 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_390px] items-start">
+          {/* Coluna Esquerda: Categorias e Grid de Produtos Menores */}
           <div className="flex flex-col min-w-0">
             {/* Categorias com elemento arrastável e botões laterais */}
-            <div className="rounded-2xl border border-border/70 bg-card/80 p-3 shadow-sm backdrop-blur-sm space-y-2">
+            <div className="rounded-2xl border border-[#1e2330] bg-[#0c0e14] p-2.5 shadow-sm space-y-2">
               <div className="relative flex items-center gap-1.5">
-                <div className="relative flex items-center gap-1.5">
+                <div className="relative flex items-center gap-1.5 w-full">
                   <button
                     type="button"
                     onClick={() => scrollCategoriesBy(-240)}
@@ -705,10 +520,11 @@ function Pdv() {
                         key={name}
                         type="button"
                         onClick={() => setCat(name)}
-                        className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${cat === name
-                            ? "border-primary bg-electric text-primary-foreground shadow-sm"
-                            : "border-border/70 bg-background/80 text-muted-foreground hover:border-primary hover:text-foreground"
-                          }`}
+                        className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                          cat === name
+                            ? "border-[#facc15] bg-[#facc15] text-[#090b10] shadow-[0_2px_12px_rgba(250,204,21,0.25)] font-black"
+                            : "border-[#1e2330] bg-[#07090e] text-[#94a3b8] hover:border-[#facc15]/50 hover:text-white"
+                        }`}
                       >
                         <Icon className="h-3.5 w-3.5" /> {name}
                       </button>
@@ -719,7 +535,7 @@ function Pdv() {
                     type="button"
                     onClick={() => scrollCategoriesBy(240)}
                     aria-label="Rolar categorias para a direita"
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border/70 bg-background text-muted-foreground transition hover:border-primary hover:text-primary"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[#1e2330] bg-[#07090e] text-[#94a3b8] transition hover:border-[#facc15] hover:text-[#facc15]"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -728,8 +544,8 @@ function Pdv() {
                 {/* Barra deslizante para arrastar categorias */}
                 {catCanScroll && (
                   <div className="flex items-center gap-2.5 px-1">
-                    <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground shrink-0">
-                      <MoveHorizontal className="h-3 w-3 text-primary" />
+                    <span className="flex items-center gap-1 text-[10px] font-semibold text-[#94a3b8] shrink-0">
+                      <MoveHorizontal className="h-3 w-3 text-[#facc15]" />
                       Arraste as categorias:
                     </span>
                     <input
@@ -739,15 +555,15 @@ function Pdv() {
                       value={catScrollProgress}
                       onChange={(e) => handleCatRangeChange(Number(e.target.value))}
                       aria-label="Arrastar lista de categorias do PDV"
-                      className="h-1.5 w-full max-w-xs cursor-ew-resize appearance-none rounded-full bg-secondary accent-primary"
+                      className="h-1.5 w-full max-w-xs cursor-ew-resize appearance-none rounded-full bg-[#181c28] accent-[#facc15]"
                     />
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Grid de Produtos Moderno no PDV */}
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3">
+            {/* Grid de Produtos Menores no PDV (5 colunas) */}
+            <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-5 gap-2.5">
               {filteredProducts.map((p) => {
                 const q = cart[p.id] ?? 0;
                 const stock = p.stock_quantity ?? 100;
@@ -759,102 +575,77 @@ function Pdv() {
                     onClick={() => {
                       if (!isOutOfStock) change(p.id, 1);
                     }}
-                    className={`group relative flex flex-col rounded-2xl border p-2.5 transition-all duration-200 select-none ${isOutOfStock
-                        ? "bg-card/40 border-border/50 opacity-55 cursor-not-allowed"
-                        : "bg-card/90 border-border/70 hover:border-primary/80 cursor-pointer hover:-translate-y-0.5 hover:shadow-lg"
-                      } ${q > 0
-                        ? "border-primary ring-2 ring-primary/30 bg-primary/5 shadow-glow"
-                        : ""
-                      }`}
+                    className={`group relative flex flex-col justify-between rounded-2xl border p-2.5 transition duration-200 select-none bg-[#0c0e14] ${
+                      isOutOfStock
+                        ? "border-[#1e2330] opacity-50 cursor-not-allowed"
+                        : "border-[#1e2330] hover:border-[#facc15]/60 hover:shadow-lg cursor-pointer"
+                    } ${q > 0 ? "border-[#facc15] ring-1 ring-[#facc15]/40" : ""}`}
                   >
-                    {/* Badge de Estoque no PDV */}
-                    <div className="absolute top-2.5 left-2.5 z-10 flex gap-1">
+                    {/* Badge de Estoque no Topo Esquerdo */}
+                    <div className="absolute top-3.5 left-3.5 z-10">
                       <span
-                        className={`rounded-lg px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-md shadow-sm ${isOutOfStock
-                            ? "bg-destructive text-destructive-foreground"
-                            : stock <= 10
-                              ? "bg-amber-500 text-black"
-                              : "bg-background/85 text-foreground border border-border/80"
-                          }`}
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
+                          isOutOfStock
+                            ? "bg-red-500 text-white"
+                            : "bg-black/85 text-white border border-white/10"
+                        }`}
                       >
                         {isOutOfStock ? "Esgotado" : `${stock} un`}
                       </span>
                     </div>
 
                     {q > 0 && (
-                      <div className="absolute top-2.5 right-2.5 z-10">
-                        <span className="grid h-6 min-w-6 place-items-center rounded-full bg-electric px-1.5 text-[11px] font-black text-primary-foreground shadow-sm">
+                      <div className="absolute top-3.5 right-3.5 z-10">
+                        <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#facc15] px-1 text-[10px] font-black text-[#090b10] shadow-sm">
                           {q}x
                         </span>
                       </div>
                     )}
 
-                    {/* Foto Compacta do Produto */}
-                    <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-background">
+                    {/* Foto do Produto em Container Branco Arredondado */}
+                    <div className="relative h-24 sm:h-28 w-full rounded-xl overflow-hidden bg-white p-2 flex items-center justify-center shadow-inner">
                       <ProductPhoto
                         url={p.image_url ?? null}
                         name={p.name}
-                        className={`w-full h-full object-cover transition duration-300 group-hover:scale-105 ${isOutOfStock ? "grayscale" : ""
-                          }`}
+                        className={`h-full w-full object-contain transition duration-300 group-hover:scale-105 ${
+                          isOutOfStock ? "grayscale" : ""
+                        }`}
                       />
                     </div>
 
                     {/* Dados do Produto */}
-                    <div className="mt-2.5 flex-1 flex flex-col justify-between">
+                    <div className="mt-2 flex-1 flex flex-col justify-between">
                       <div>
                         <h4
-                          className="font-bold text-xs sm:text-sm line-clamp-1 text-foreground"
+                          className="font-bold text-xs sm:text-sm text-white truncate"
                           title={p.name}
                         >
                           {p.name}
                         </h4>
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#94a3b8] truncate mt-0.5">
                           {p.category}
                         </p>
                       </div>
 
-                      <div className="mt-2 flex items-center justify-between pt-1.5 border-t border-border/50">
-                        <span className="text-sm font-black text-primary">{brl(p.price)}</span>
+                      <div className="mt-2 flex items-center justify-between pt-1.5 border-t border-[#181c28]">
+                        <span className="text-xs sm:text-sm font-black text-[#facc15]">
+                          {brl(p.price)}
+                        </span>
 
                         {isOutOfStock ? (
-                          <span className="text-[10px] font-bold text-destructive">Zerado</span>
-                        ) : q === 0 ? (
+                          <span className="text-[11px] font-bold text-red-500">Zerado</span>
+                        ) : (
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               change(p.id, 1);
                             }}
-                            className="grid h-7 w-7 place-items-center rounded-lg bg-electric text-primary-foreground shadow-sm hover:scale-105 transition"
+                            className="h-6 w-6 rounded-full bg-[#facc15] text-[#090b10] flex items-center justify-center font-black hover:bg-amber-300 active:scale-95 transition shadow-sm"
                             aria-label={`Adicionar ${p.name}`}
                           >
-                            <Plus className="h-4 w-4" />
+                            <Plus className="h-3.5 w-3.5" />
                           </button>
-                        ) : (
-                          <div
-                            className="flex items-center gap-1 rounded-lg bg-secondary px-1 py-0.5"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => change(p.id, -1)}
-                              className="grid h-6 w-6 place-items-center text-muted-foreground hover:text-foreground"
-                              aria-label="Remover"
-                            >
-                              <Minus className="h-3 w-3" />
-                            </button>
-                            <span className="w-4 text-center text-xs font-bold text-primary">
-                              {q}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => change(p.id, 1)}
-                              className="grid h-6 w-6 place-items-center text-primary hover:text-primary/80"
-                              aria-label="Adicionar"
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
-                          </div>
                         )}
                       </div>
                     </div>
@@ -872,44 +663,37 @@ function Pdv() {
             )}
           </div>
 
-          {/* Coluna Direita: Venda Atual (Comanda Moderna Fixa) */}
-          <aside className="hidden lg:flex flex-col rounded-2xl border border-border/80 bg-card/95 p-4 shadow-lg backdrop-blur-md h-[calc(100vh-85px)] sticky top-[73px]">
-            <div className="flex items-center justify-between border-b border-border/70 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-electric/15 text-primary">
-                  <ShoppingBag className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-display text-base font-extrabold text-foreground leading-tight">
-                    Comanda de Balcão
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground">
-                    {count === 0 ? "Caixa livre" : `${count} unidade(s) lançada(s)`}
-                  </p>
-                </div>
+          {/* Coluna Direita: Comanda de Balcão (Estilo ERP idêntico à foto) */}
+          <aside className="hidden lg:flex flex-col rounded-2xl border border-[#1e2330] bg-[#0c0e14] p-4 shadow-xl h-[calc(100vh-95px)] sticky top-2 justify-between">
+            <div className="flex items-center justify-between border-b border-[#181c28] pb-3">
+              <div className="flex items-center gap-2">
+                <CheckSquare className="h-4.5 w-4.5 text-[#facc15]" />
+                <h3 className="font-extrabold text-sm text-white leading-tight">
+                  Comanda de Balcão
+                </h3>
               </div>
               <button
                 type="button"
                 onClick={resetSaleEnvironment}
-                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition font-bold rounded-xl border border-border/60 hover:border-primary/50 bg-background/60 px-2.5 py-1.5"
-                title="Limpar e preparar para novo pedido"
+                className="flex items-center gap-1 text-xs text-[#94a3b8] hover:text-white transition font-bold"
+                title="Limpar comanda"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Limpar
+                <RotateCcw className="h-3 w-3" /> Limpar
               </button>
             </div>
 
             {/* Lista dos Itens na Venda Atual */}
-            <div className="flex-1 overflow-y-auto py-3 space-y-2 pr-1">
+            <div className="flex-1 overflow-y-auto py-2.5 space-y-1.5 pr-1 scrollbar-thin">
               {items.length === 0 ? (
                 <div className="h-full grid place-items-center text-center p-6 text-muted-foreground">
                   <div>
-                    <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary border border-primary/20">
-                      <Sparkles className="h-6 w-6" />
+                    <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-amber-400/10 text-amber-400 border border-amber-400/20">
+                      <ShoppingBag className="h-6 w-6" />
                     </div>
-                    <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-500">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Caixa Livre · Novo Pedido
+                    <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-0.5 text-xs font-bold text-emerald-400">
+                      <CheckCircle2 className="h-3 w-3" /> Caixa Livre · Novo Pedido
                     </div>
-                    <p className="mt-2 text-xs text-muted-foreground max-w-[220px] mx-auto">
+                    <p className="mt-2 text-xs text-[#94a3b8] max-w-[200px] mx-auto">
                       Toque nos produtos ao lado para incluir na comanda.
                     </p>
                   </div>
@@ -918,33 +702,33 @@ function Pdv() {
                 items.map((i) => (
                   <div
                     key={i.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-background/70 p-2.5 text-xs transition hover:border-primary/40"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#1e2330] bg-[#07090e] p-2 text-xs transition hover:border-[#facc15]/30"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-bold text-foreground">{i.name}</p>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="truncate font-bold text-white">{i.name}</p>
+                      <p className="text-[11px] text-[#94a3b8]">
                         {brl(i.price)} un ·{" "}
-                        <span className="font-extrabold text-primary">
+                        <span className="font-black text-[#facc15]">
                           {brl(i.price * i.qty)}
                         </span>
                       </p>
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <div className="flex items-center gap-1 rounded-lg bg-secondary px-1 py-0.5">
+                      <div className="flex items-center gap-1 rounded-lg bg-[#181c28] px-1 py-0.5">
                         <button
                           type="button"
                           onClick={() => change(i.id, -1)}
-                          className="grid h-6 w-6 place-items-center text-muted-foreground hover:text-foreground"
+                          className="grid h-5 w-5 place-items-center text-muted-foreground hover:text-white"
                           aria-label="Diminuir"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <span className="w-5 text-center font-extrabold text-primary">{i.qty}</span>
+                        <span className="w-4 text-center font-black text-[#facc15]">{i.qty}</span>
                         <button
                           type="button"
                           onClick={() => change(i.id, 1)}
-                          className="grid h-6 w-6 place-items-center text-primary hover:text-primary/80"
+                          className="grid h-5 w-5 place-items-center text-amber-400 hover:text-amber-300"
                           aria-label="Aumentar"
                         >
                           <Plus className="h-3 w-3" />
@@ -954,8 +738,8 @@ function Pdv() {
                       <button
                         type="button"
                         onClick={() => change(i.id, -i.qty)}
-                        className="grid h-6 w-6 place-items-center text-muted-foreground hover:text-destructive transition"
-                        title="Remover item da comanda"
+                        className="grid h-6 w-6 place-items-center text-muted-foreground hover:text-red-400 transition"
+                        title="Remover"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -966,7 +750,7 @@ function Pdv() {
             </div>
 
             {/* Seção de Frete Opcional + Pagamento + Finalização */}
-            <div className="border-t border-border/70 pt-3 space-y-3">
+            <div className="border-t border-[#181c28] pt-2.5 space-y-2.5">
               {/* Identificação e Autocomplete de Cliente (MySQL) */}
               <PdvCustomerSelector
                 selectedCustomer={selectedCustomer}
@@ -981,14 +765,14 @@ function Pdv() {
 
               {/* Seletor rápido de Frete (Opcional para entregas lançadas no PDV) */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    <Bike className="h-3.5 w-3.5 text-primary" /> Taxa de Entrega (Opcional)
+                <div className="flex items-center justify-between mb-1">
+                  <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#94a3b8]">
+                    <Bike className="h-3.5 w-3.5 text-[#facc15]" /> TAXA DE ENTREGA (OPCIONAL)
                   </span>
                   <button
                     type="button"
                     onClick={() => setFreightModalOpen(true)}
-                    className="text-[11px] font-bold text-primary hover:underline"
+                    className="text-[11px] font-bold text-[#facc15] hover:underline"
                   >
                     Editar valores
                   </button>
@@ -997,10 +781,11 @@ function Pdv() {
                   <button
                     type="button"
                     onClick={() => setSelectedFreightId(null)}
-                    className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${selectedFreightId === null
-                        ? "border-primary bg-primary/15 text-primary"
-                        : "border-border/70 bg-background text-muted-foreground hover:text-foreground"
-                      }`}
+                    className={`shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-bold border transition ${
+                      selectedFreightId === null
+                        ? "border-[#facc15] bg-[#facc15] text-[#090b10]"
+                        : "border-[#1e2330] bg-[#07090e] text-[#94a3b8]"
+                    }`}
                   >
                     Balcão (R$ 0)
                   </button>
@@ -1011,10 +796,11 @@ function Pdv() {
                       onClick={() =>
                         setSelectedFreightId(selectedFreightId === rate.id ? null : rate.id)
                       }
-                      className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${selectedFreightId === rate.id
-                          ? "border-primary bg-electric text-primary-foreground shadow-sm"
-                          : "border-border/70 bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                        }`}
+                      className={`shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-bold border transition ${
+                        selectedFreightId === rate.id
+                          ? "border-[#facc15] bg-[#facc15] text-[#090b10]"
+                          : "border-[#1e2330] bg-[#07090e] text-[#94a3b8] hover:text-white"
+                      }`}
                     >
                       {rate.name} ({brl(rate.price)})
                     </button>
@@ -1024,90 +810,83 @@ function Pdv() {
 
               {/* Forma de Recebimento */}
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Forma de Recebimento
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#94a3b8] block mb-1">
+                  FORMA DE RECEBIMENTO
                 </span>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-2">
                   {payments.map(({ name, icon: Icon }) => (
                     <button
                       key={name}
                       type="button"
                       onClick={() => setPayment(name)}
-                      className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${payment === name
-                          ? "border-primary bg-electric text-primary-foreground shadow-sm"
-                          : "border-border/70 bg-background text-muted-foreground hover:border-primary hover:text-foreground"
-                        }`}
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        payment === name
+                          ? "border-[#facc15] bg-[#facc15] text-[#090b10] shadow-[0_2px_10px_rgba(250,204,21,0.2)] font-black"
+                          : "border-[#1e2330] bg-[#07090e] text-[#94a3b8] hover:text-white hover:border-[#2d3548]"
+                      }`}
                     >
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className="h-4 w-4 shrink-0" />
                       <span className="truncate">{name}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Cálculo de Troco se Dinheiro */}
-              {payment === "Dinheiro" && (
-                <div className="rounded-xl border border-border/70 bg-background/60 p-2.5 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-muted-foreground">Valor Recebido:</span>
-                    <input
-                      type="number"
-                      placeholder="Ex: 50.00"
-                      value={cashReceived}
-                      onChange={(e) => setCashReceived(e.target.value)}
-                      className="w-24 h-7 text-right rounded-lg border bg-background px-2 text-xs outline-none focus:border-primary font-bold"
-                    />
-                  </div>
-                  {Number(cashReceived) > total && (
-                    <div className="flex items-center justify-between font-bold text-primary text-xs pt-1 border-t border-border/50">
-                      <span>Troco a devolver:</span>
-                      <span>{brl(Number(cashReceived) - total)}</span>
-                    </div>
-                  )}
-                </div>
-              )}
+              {/* Valor Recebido */}
+              <div className="flex items-center justify-between gap-3 bg-[#07090e] border border-[#1e2330] rounded-xl px-3 py-1.5">
+                <span className="text-xs font-semibold text-[#94a3b8] shrink-0">Valor Recebido:</span>
+                <input
+                  type="text"
+                  placeholder="Ex: 50,00"
+                  value={cashReceived}
+                  onChange={(e) => setCashReceived(e.target.value)}
+                  className="w-full bg-transparent text-right text-xs font-bold text-white placeholder:text-[#64748b] outline-none"
+                />
+              </div>
 
               {/* Total Geral da Comanda */}
-              <div className="rounded-xl border border-primary/25 bg-primary/10 p-3 space-y-1">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <div className="pt-2 border-t border-[#181c28] space-y-1">
+                <div className="flex items-center justify-between text-xs text-[#94a3b8]">
                   <span>Subtotal ({count} un):</span>
-                  <span>{brl(itemsTotal)}</span>
+                  <span className="font-bold text-white">{brl(itemsTotal)}</span>
                 </div>
                 {selectedFreight && (
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <div className="flex items-center justify-between text-xs text-[#94a3b8]">
                     <span>🛵 Frete ({selectedFreight.name}):</span>
-                    <span>{brl(selectedFreight.price)}</span>
+                    <span className="font-bold text-white">{brl(selectedFreight.price)}</span>
                   </div>
                 )}
-                <div className="flex items-baseline justify-between pt-1 border-t border-border/40">
-                  <span className="text-xs uppercase font-extrabold text-foreground">
-                    Total Comanda
+                <div className="flex items-baseline justify-between pt-1">
+                  <span className="text-xs uppercase font-extrabold text-[#94a3b8] tracking-wider">
+                    TOTAL COMANDA
                   </span>
-                  <span className="text-2xl font-black text-primary">{brl(total)}</span>
+                  <span className="text-2xl font-black text-[#facc15] tracking-tight">
+                    {brl(total)}
+                  </span>
                 </div>
               </div>
 
-              {/* Botões de Ação */}
-              <div className="space-y-2">
-                <Button
-                  disabled={items.length === 0 || finalize.isPending}
-                  onClick={() => finalize.mutate()}
-                  className="h-12 w-full rounded-xl bg-electric text-sm font-extrabold text-primary-foreground shadow-glow hover:opacity-95 disabled:opacity-40"
-                >
-                  {finalize.isPending ? "Registrando no Caixa..." : "⚡ Finalizar Venda no Caixa"}
-                </Button>
+              {/* Botão Finalizar Venda */}
+              <button
+                type="button"
+                disabled={items.length === 0 || finalize.isPending}
+                onClick={() => finalize.mutate()}
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#facc15] hover:bg-amber-300 text-[#090b10] font-black text-sm py-3 transition shadow-[0_4px_20px_rgba(250,204,21,0.3)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <CheckCircle2 className="h-4.5 w-4.5" />
+                <span>{finalize.isPending ? "Finalizando..." : "Finalizar Venda"}</span>
+              </button>
 
-                {items.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleShareWhatsAppComanda}
-                    className="h-9 w-full rounded-xl border-green-600/40 text-green-500 hover:bg-green-600/10 hover:text-green-400 font-bold text-xs flex items-center justify-center gap-1.5"
-                  >
-                    <Bike className="h-3.5 w-3.5" /> Enviar Comanda no WhatsApp
-                  </Button>
-                )}
-              </div>
+              {items.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleShareWhatsAppComanda}
+                  className="h-9 w-full rounded-xl border-green-600/40 text-green-500 hover:bg-green-600/10 hover:text-green-400 font-bold text-xs flex items-center justify-center gap-1.5"
+                >
+                  <Bike className="h-3.5 w-3.5" /> Enviar Comanda no WhatsApp
+                </Button>
+              )}
             </div>
           </aside>
         </div>
@@ -1349,7 +1128,7 @@ function Pdv() {
         onClose={() => setReportModalOpen(false)}
         cliente={reportClient || selectedCustomer}
       />
-    </div>
+    </ErpLayout>
   );
 }
 

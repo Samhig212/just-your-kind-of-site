@@ -1,0 +1,400 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState, useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  Package,
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  CheckCircle,
+  XCircle,
+  Barcode,
+  Tag,
+  DollarSign,
+  Boxes,
+} from "lucide-react";
+import { ErpLayout } from "@/components/erp-layout";
+import { getProdutos } from "@/services/api";
+import { listAllProducts, saveProduct, deleteProduct } from "@/lib/pdv.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+
+export const Route = createFileRoute("/_authenticated/produtos")({
+  head: () => ({
+    meta: [{ title: "Produtos & Preços — PDV Adega Elétrica" }],
+  }),
+  component: ProdutosPage,
+});
+
+function ProdutosPage() {
+  const queryClient = useQueryClient();
+  const saveFn = useServerFn(saveProduct);
+  const deleteFn = useServerFn(deleteProduct);
+
+  const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("Todas");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<any | null>(null);
+
+  // Form states
+  const [formName, setFormName] = useState("");
+  const [formCategory, setFormCategory] = useState("Cervejas");
+  const [formPrice, setFormPrice] = useState("");
+  const [formCost, setFormCost] = useState("");
+  const [formStock, setFormStock] = useState("");
+  const [formBarcode, setFormBarcode] = useState("");
+
+  const { data: products = [], isLoading } = useQuery({
+    queryKey: ["produtos-erp"],
+    queryFn: async () => {
+      try {
+        const mysqlProds = await getProdutos();
+        if (mysqlProds && mysqlProds.length > 0) return mysqlProds;
+      } catch (e) {
+        console.warn("Backend offline, usando catálogo local:", e);
+      }
+      return listAllProducts();
+    },
+  });
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p: any) => {
+      if (p.category || p.categoria) set.add(p.category || p.categoria);
+    });
+    return ["Todas", ...Array.from(set)];
+  }, [products]);
+
+  const filtered = useMemo(() => {
+    return products.filter((p: any) => {
+      const name = (p.name || p.nome || "").toLowerCase();
+      const cat = p.category || p.categoria || "";
+      const matchesSearch = name.includes(search.toLowerCase()) || (p.codigo_barras || "").includes(search);
+      const matchesCat = selectedCategory === "Todas" || cat === selectedCategory;
+      return matchesSearch && matchesCat;
+    });
+  }, [products, search, selectedCategory]);
+
+  const openNewModal = () => {
+    setEditingProduct(null);
+    setFormName("");
+    setFormCategory(categories[1] || "Cervejas");
+    setFormPrice("");
+    setFormCost("");
+    setFormStock("0");
+    setFormBarcode("");
+    setModalOpen(true);
+  };
+
+  const openEditModal = (p: any) => {
+    setEditingProduct(p);
+    setFormName(p.name || p.nome || "");
+    setFormCategory(p.category || p.categoria || "Cervejas");
+    setFormPrice(String(p.price || p.preco_venda || ""));
+    setFormCost(String(p.custo_compra || ""));
+    setFormStock(String(p.stock_quantity ?? p.estoque_atual ?? 0));
+    setFormBarcode(p.codigo_barras || "");
+    setModalOpen(true);
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      if (!formName.trim()) throw new Error("Nome é obrigatório");
+      const priceNum = parseFloat(formPrice.replace(",", "."));
+      if (isNaN(priceNum) || priceNum <= 0) throw new Error("Preço de venda inválido");
+
+      await saveFn({
+        data: {
+          id: editingProduct?.id ? String(editingProduct.id) : undefined,
+          name: formName.trim(),
+          description: "",
+          price: priceNum,
+          category: formCategory,
+          active: true,
+        },
+      });
+    },
+    onSuccess: () => {
+      toast.success(editingProduct ? "Produto atualizado com sucesso!" : "Produto cadastrado com sucesso!");
+      setModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["produtos-erp"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+    },
+    onError: (err: any) => toast.error(err.message || "Erro ao salvar produto"),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      if (!confirm("Tem certeza que deseja excluir este produto?")) return;
+      await deleteFn({ data: { id } });
+    },
+    onSuccess: () => {
+      toast.success("Produto removido com sucesso!");
+      queryClient.invalidateQueries({ queryKey: ["produtos-erp"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+    },
+    onError: (err: any) => toast.error(err.message || "Erro ao excluir"),
+  });
+
+  const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  return (
+    <ErpLayout>
+      <div className="space-y-4 max-w-7xl mx-auto">
+        {/* Cabeçalho do Módulo */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0c0e14] border border-[#1e2330] rounded-2xl p-4">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-center text-amber-400">
+              <Package className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-base sm:text-lg font-black text-white">Produtos & Preços</h1>
+              <p className="text-xs text-[#94a3b8]">Cadastre, edite categorias, preços de venda e custos</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={openNewModal}
+            className="flex items-center justify-center gap-2 rounded-xl bg-[#facc15] hover:bg-amber-300 px-4 py-2 text-xs font-black text-[#090b10] shadow-[0_4px_16px_rgba(250,204,21,0.25)] transition"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Novo Produto</span>
+          </button>
+        </div>
+
+        {/* Filtros e Busca */}
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#94a3b8]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por nome ou código de barras..."
+              className="h-10 w-full rounded-xl border border-[#1e2330] bg-[#0c0e14] pl-9 pr-3 text-xs text-white placeholder:text-[#64748b] focus:border-[#facc15] outline-none"
+            />
+          </div>
+
+          <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            {categories.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setSelectedCategory(c)}
+                className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold border transition ${
+                  selectedCategory === c
+                    ? "border-[#facc15] bg-[#facc15] text-[#090b10]"
+                    : "border-[#1e2330] bg-[#0c0e14] text-[#94a3b8] hover:text-white"
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tabela de Produtos */}
+        <div className="rounded-2xl border border-[#1e2330] bg-[#0c0e14] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-[#94a3b8]">
+              <thead className="bg-[#07090e] border-b border-[#181c28] text-[11px] uppercase font-bold text-[#64748b]">
+                <tr>
+                  <th className="px-4 py-3">Produto</th>
+                  <th className="px-4 py-3">Categoria</th>
+                  <th className="px-4 py-3">Cód. Barras</th>
+                  <th className="px-4 py-3 text-right">Preço Venda</th>
+                  <th className="px-4 py-3 text-right">Estoque</th>
+                  <th className="px-4 py-3 text-center">Status</th>
+                  <th className="px-4 py-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#181c28]">
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                      Carregando catálogo...
+                    </td>
+                  </tr>
+                ) : filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                      Nenhum produto encontrado.
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((p: any) => {
+                    const price = Number(p.price || p.preco_venda || 0);
+                    const stock = Number(p.stock_quantity ?? p.estoque_atual ?? 0);
+                    const active = p.active ?? p.ativo ?? true;
+
+                    return (
+                      <tr key={p.id} className="hover:bg-[#121622] transition">
+                        <td className="px-4 py-3 font-bold text-white flex items-center gap-2">
+                          <Package className="h-4 w-4 text-[#facc15]" />
+                          <span className="truncate max-w-[220px]">{p.name || p.nome}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="rounded-md bg-[#181c28] px-2 py-0.5 text-[10px] font-bold text-[#94a3b8] uppercase">
+                            {p.category || p.categoria || "Geral"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[11px]">
+                          {p.codigo_barras || "—"}
+                        </td>
+                        <td className="px-4 py-3 text-right font-black text-[#facc15]">
+                          {brl(price)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-bold text-white">
+                          <span className={stock <= 5 ? "text-amber-400" : ""}>
+                            {stock} un
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          {active ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                              <CheckCircle className="h-3 w-3" /> Ativo
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-bold text-red-400">
+                              <XCircle className="h-3 w-3" /> Inativo
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(p)}
+                              className="h-7 w-7 rounded-lg border border-[#1e2330] bg-[#07090e] grid place-items-center text-[#94a3b8] hover:text-[#facc15] hover:border-[#facc15] transition"
+                              title="Editar"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteMutation.mutate(String(p.id))}
+                              className="h-7 w-7 rounded-lg border border-red-500/20 bg-red-950/20 grid place-items-center text-red-400 hover:text-red-300 hover:border-red-500/40 transition"
+                              title="Excluir"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Modal de Cadastro / Edição */}
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent className="max-w-md rounded-2xl border-[#1e2330] bg-[#0c0e14] text-white">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-black">
+              <Package className="h-5 w-5 text-[#facc15]" />
+              {editingProduct ? "Editar Produto" : "Novo Produto"}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-xs">
+            <div>
+              <label className="block text-[11px] font-bold text-[#94a3b8] uppercase mb-1">
+                Nome do Produto *
+              </label>
+              <input
+                type="text"
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                placeholder="Ex: Cerveja Heineken 350ml"
+                className="h-9 w-full rounded-xl border border-[#1e2330] bg-[#07090e] px-3 text-xs text-white placeholder:text-[#64748b] focus:border-[#facc15] outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold text-[#94a3b8] uppercase mb-1">
+                  Categoria
+                </label>
+                <input
+                  type="text"
+                  value={formCategory}
+                  onChange={(e) => setFormCategory(e.target.value)}
+                  placeholder="Ex: Cervejas"
+                  className="h-9 w-full rounded-xl border border-[#1e2330] bg-[#07090e] px-3 text-xs text-white placeholder:text-[#64748b] focus:border-[#facc15] outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#94a3b8] uppercase mb-1">
+                  Código de Barras
+                </label>
+                <input
+                  type="text"
+                  value={formBarcode}
+                  onChange={(e) => setFormBarcode(e.target.value)}
+                  placeholder="Ex: 789123456789"
+                  className="h-9 w-full rounded-xl border border-[#1e2330] bg-[#07090e] px-3 text-xs text-white placeholder:text-[#64748b] focus:border-[#facc15] outline-none font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold text-[#94a3b8] uppercase mb-1">
+                  Preço de Venda (R$) *
+                </label>
+                <input
+                  type="text"
+                  value={formPrice}
+                  onChange={(e) => setFormPrice(e.target.value)}
+                  placeholder="0,00"
+                  className="h-9 w-full rounded-xl border border-[#1e2330] bg-[#07090e] px-3 text-xs text-white placeholder:text-[#64748b] focus:border-[#facc15] outline-none font-bold text-[#facc15]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#94a3b8] uppercase mb-1">
+                  Custo de Compra (R$)
+                </label>
+                <input
+                  type="text"
+                  value={formCost}
+                  onChange={(e) => setFormCost(e.target.value)}
+                  placeholder="0,00"
+                  className="h-9 w-full rounded-xl border border-[#1e2330] bg-[#07090e] px-3 text-xs text-white placeholder:text-[#64748b] focus:border-[#facc15] outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setModalOpen(false)}
+              className="border-[#1e2330] bg-transparent text-[#94a3b8] hover:text-white"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={saveMutation.isPending}
+              onClick={() => saveMutation.mutate()}
+              className="bg-[#facc15] text-[#090b10] hover:bg-amber-300 font-bold"
+            >
+              {saveMutation.isPending ? "Salvando..." : "Salvar Produto"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </ErpLayout>
+  );
+}
