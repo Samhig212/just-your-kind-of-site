@@ -110,7 +110,7 @@ const productsQ = queryOptions({
     try {
       // 1. Carrega produtos e estoque em tempo real do MySQL (Backend Flask)
       const mysqlProducts = await getProdutos();
-      if (mysqlProducts && mysqlProducts.length > 0) {
+      if (Array.isArray(mysqlProducts) && mysqlProducts.length > 0) {
         return mysqlProducts.map((p) => ({
           ...p,
           id: String(p.id),

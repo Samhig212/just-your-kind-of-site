@@ -39,11 +39,21 @@ function FechamentoCaixaPage() {
   const [sangriaMotivo, setSangriaMotivo] = useState("");
   const [caixaFechado, setCaixaFechado] = useState(false);
 
-  const { data: sales = [], isLoading } = useQuery({
+  const { data: rawSales = [], isLoading } = useQuery({
     queryKey: ["fechamento-sales"],
-    queryFn: async () => await getTodaySalesFn(),
+    queryFn: async () => {
+      try {
+        const s = await getTodaySalesFn();
+        return Array.isArray(s) ? s : [];
+      } catch (err) {
+        console.warn("Erro ao carregar vendas para fechamento:", err);
+        return [];
+      }
+    },
     staleTime: 5000,
   });
+
+  const sales = useMemo(() => (Array.isArray(rawSales) ? rawSales : []), [rawSales]);
 
   const totals = useMemo(() => {
     let dinheiro = 0;

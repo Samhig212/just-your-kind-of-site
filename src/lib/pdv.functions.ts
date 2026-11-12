@@ -293,6 +293,53 @@ export const listTodaySales = createServerFn({ method: "GET" })
     return data ?? [];
   });
 
+export const listSalesReport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input?: { period?: "hoje" | "mes" | "ano" }) => input ?? {})
+  .handler(async ({ data, context }) => {
+    const supabase = await assertAdmin(context);
+    const period = data?.period || "mes";
+
+    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+      new Date(),
+    );
+    const parts = todayStr.split("-");
+    const yearNum = Number(parts[0]) || new Date().getFullYear();
+    const monthNum = Number(parts[1]) || new Date().getMonth() + 1;
+    const yearStr = String(yearNum);
+    const monthStr = String(monthNum).padStart(2, "0");
+
+    let startIso: string;
+    let endIso: string;
+
+    if (period === "hoje") {
+      startIso = new Date(`${todayStr}T00:00:00-03:00`).toISOString();
+      endIso = new Date(new Date(`${todayStr}T00:00:00-03:00`).getTime() + 86400000).toISOString();
+    } else if (period === "mes") {
+      startIso = new Date(`${yearStr}-${monthStr}-01T00:00:00-03:00`).toISOString();
+      const nextYear = monthNum === 12 ? yearNum + 1 : yearNum;
+      const nextMonth = String(monthNum === 12 ? 1 : monthNum + 1).padStart(2, "0");
+      endIso = new Date(`${nextYear}-${nextMonth}-01T00:00:00-03:00`).toISOString();
+    } else {
+      startIso = new Date(`${yearStr}-01-01T00:00:00-03:00`).toISOString();
+      endIso = new Date(`${yearNum + 1}-01-01T00:00:00-03:00`).toISOString();
+    }
+
+    const { data: sales, error } = await supabase
+      .from("sales")
+      .select(
+        "id, total, payment_method, source, status, created_at, customer_name, customer_phone, delivery_mode, delivery_address, sale_items(product_id, name, quantity, unit_price)"
+      )
+      .gte("created_at", startIso)
+      .lt("created_at", endIso)
+      .neq("status", "cancelled")
+      .order("created_at", { ascending: false })
+      .limit(2000);
+
+    if (error) throw new Error("Não foi possível carregar as vendas do relatório.");
+    return sales ?? [];
+  });
+
 export const updatePrices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(

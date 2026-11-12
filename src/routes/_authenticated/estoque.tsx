@@ -28,25 +28,34 @@ export const Route = createFileRoute("/_authenticated/estoque")({
 
 function EstoquePage() {
   const queryClient = useQueryClient();
+  const listAllProductsFn = useServerFn(listAllProducts);
   const updateStockFn = useServerFn(updateProductStock);
 
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "low" | "out">("all");
   const [adjustingId, setAdjustingId] = useState<string | null>(null);
 
-  const { data: products = [], isLoading, refetch } = useQuery({
+  const { data: rawProducts = [], isLoading, refetch } = useQuery({
     queryKey: ["estoque-erp"],
     queryFn: async () => {
       try {
         const mysqlProds = await getProdutos();
-        if (mysqlProds && mysqlProds.length > 0) return mysqlProds;
+        if (Array.isArray(mysqlProds) && mysqlProds.length > 0) return mysqlProds;
       } catch (e) {
         console.warn("Backend offline, buscando local:", e);
       }
-      return listAllProducts();
+      try {
+        const localProds = await listAllProductsFn();
+        return Array.isArray(localProds) ? localProds : [];
+      } catch (err) {
+        console.warn("Erro ao buscar estoque:", err);
+        return [];
+      }
     },
     staleTime: 5000,
   });
+
+  const products = useMemo(() => (Array.isArray(rawProducts) ? rawProducts : []), [rawProducts]);
 
   const stats = useMemo(() => {
     let totalItems = 0;

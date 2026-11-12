@@ -63,7 +63,7 @@ export function PdvCustomerSelector({
       setIsLoading(true);
       try {
         const res = await getClientes(searchTerm.trim());
-        setClients(res);
+        setClients(Array.isArray(res) ? res : []);
       } catch (err) {
         console.warn("Erro ao buscar clientes no backend:", err);
       } finally {

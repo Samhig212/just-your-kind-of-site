@@ -41,11 +41,12 @@ function ClientesPage() {
   const [formPhone, setFormPhone] = useState("");
   const [formCpf, setFormCpf] = useState("");
 
-  const { data: clients = [], isLoading, refetch } = useQuery({
+  const { data: rawClients = [], isLoading, refetch } = useQuery({
     queryKey: ["clientes-erp", search],
     queryFn: async () => {
       try {
-        return await getClientes(search);
+        const res = await getClientes(search);
+        return Array.isArray(res) ? res : [];
       } catch (e) {
         console.warn("Backend offline, retornando array vazio:", e);
         return [];
@@ -53,6 +54,8 @@ function ClientesPage() {
     },
     staleTime: 5000,
   });
+
+  const clients = useMemo(() => (Array.isArray(rawClients) ? rawClients : []), [rawClients]);
 
   const createMutation = useMutation({
     mutationFn: async () => {

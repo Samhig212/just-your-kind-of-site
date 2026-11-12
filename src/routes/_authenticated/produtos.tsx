@@ -31,6 +31,7 @@ export const Route = createFileRoute("/_authenticated/produtos")({
 
 function ProdutosPage() {
   const queryClient = useQueryClient();
+  const listAllProductsFn = useServerFn(listAllProducts);
   const saveFn = useServerFn(saveProduct);
   const deleteFn = useServerFn(deleteProduct);
 
@@ -47,18 +48,26 @@ function ProdutosPage() {
   const [formStock, setFormStock] = useState("");
   const [formBarcode, setFormBarcode] = useState("");
 
-  const { data: products = [], isLoading } = useQuery({
+  const { data: rawProducts = [], isLoading } = useQuery({
     queryKey: ["produtos-erp"],
     queryFn: async () => {
       try {
         const mysqlProds = await getProdutos();
-        if (mysqlProds && mysqlProds.length > 0) return mysqlProds;
+        if (Array.isArray(mysqlProds) && mysqlProds.length > 0) return mysqlProds;
       } catch (e) {
         console.warn("Backend offline, usando catálogo local:", e);
       }
-      return listAllProducts();
+      try {
+        const localProds = await listAllProductsFn();
+        return Array.isArray(localProds) ? localProds : [];
+      } catch (err) {
+        console.warn("Erro ao listar produtos:", err);
+        return [];
+      }
     },
   });
+
+  const products = useMemo(() => (Array.isArray(rawProducts) ? rawProducts : []), [rawProducts]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
