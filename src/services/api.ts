@@ -5,7 +5,8 @@
 
 const getBaseUrl = (): string => {
   // Lê VITE_API_URL configurado no .env (padrão: http://localhost:5000)
-  const envUrl = import.meta.env.VITE_API_URL;
+  const metaEnv = import.meta.env as Record<string, string | undefined>;
+  const envUrl = metaEnv["VITE_API_URL"];
   if (envUrl && typeof envUrl === "string") {
     return envUrl.replace(/\/+$/, "");
   }
@@ -115,10 +116,14 @@ export interface RelatorioMensalCliente {
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
-  const headers = {
+  const metaEnv = import.meta.env as Record<string, string | undefined>;
+  const apiKey = metaEnv["VITE_ADEGA_API_KEY"] || "adega_sec_2026_eletrica_master_key";
+
+  const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json",
-    ...(options.headers || {}),
+    "X-Adega-Api-Key": apiKey,
+    ...((options.headers as Record<string, string>) || {}),
   };
 
   try {

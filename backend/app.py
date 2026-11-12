@@ -1,10 +1,30 @@
 import os
 from datetime import datetime, date
 from decimal import Decimal
+from functools import wraps
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from config import Config
 from models import db, Cliente, Produto, Venda, ItemVenda, SessaoCaixa
+
+def require_auth(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        expected_key = os.environ.get("ADEGA_API_KEY", getattr(Config, "ADEGA_API_KEY", "adega_sec_2026_eletrica_master_key"))
+        auth_header = request.headers.get("Authorization", "").strip()
+        custom_key = request.headers.get("X-Adega-Api-Key", "").strip()
+
+        token = ""
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
+
+        if (custom_key and custom_key == expected_key) or (token and token == expected_key):
+            return f(*args, **kwargs)
+
+        return jsonify({
+            "erro": "Acesso não autorizado. Apenas o sistema autenticado da Adega pode acessar estes dados."
+        }), 401
+    return decorated_function
 
 def create_app():
     app = Flask(__name__)
@@ -73,6 +93,7 @@ def create_app():
     # 2. CLIENTES: GET (Busca/Autocomplete) e POST (Cadastro Rápido)
     # =========================================================================
     @app.route("/api/clientes", methods=["GET"])
+    @require_auth
     def listar_ou_buscar_clientes():
         try:
             termo = request.args.get("q", "").strip()
@@ -92,6 +113,7 @@ def create_app():
             return jsonify({"erro": "Falha ao buscar clientes", "detalhes": str(e)}), 500
 
     @app.route("/api/clientes", methods=["POST"])
+    @require_auth
     def cadastrar_cliente():
         try:
             dados = request.get_json() or {}
@@ -132,6 +154,7 @@ def create_app():
     # 3. POST /api/vendas: TRANSAÇÃO ATÔMICA ACID (COM BAIXA DE ESTOQUE)
     # =========================================================================
     @app.route("/api/vendas", methods=["POST"])
+    @require_auth
     def registrar_venda():
         """
         Payload esperado:
@@ -255,6 +278,7 @@ def create_app():
     # 4. GET /api/clientes/<id>/relatorio-mensal: RELATÓRIO MENSAL POR CLIENTE
     # =========================================================================
     @app.route("/api/clientes/<int:cliente_id>/relatorio-mensal", methods=["GET"])
+    @require_auth
     def relatorio_mensal_cliente(cliente_id):
         try:
             cliente = Cliente.query.get(cliente_id)
@@ -299,6 +323,7 @@ def create_app():
     # ENDPOINTS ADICIONAIS: HISTÓRICO DE VENDAS DO DIA E SESSÕES DE CAIXA
     # =========================================================================
     @app.route("/api/vendas", methods=["GET"])
+    @require_auth
     def listar_vendas():
         try:
             limite = int(request.args.get("limit", 100))
@@ -315,6 +340,7 @@ def create_app():
             return jsonify({"erro": "Falha ao listar vendas", "detalhes": str(e)}), 500
 
     @app.route("/api/sessoes-caixa", methods=["GET", "POST"])
+    @require_auth
     def sessoes_caixa():
         if request.method == "GET":
             sessoes = SessaoCaixa.query.order_by(SessaoCaixa.id.desc()).limit(10).all()

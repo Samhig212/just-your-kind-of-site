@@ -122,7 +122,13 @@ function RelatoriosPage() {
   const metrics = useMemo(() => {
     let totalRevenue = 0;
     let totalOrders = 0;
-    const paymentCounts: Record<string, { count: number; total: number }> = {
+    type PaymentSummary = { count: number; total: number };
+    const paymentCounts: {
+      dinheiro: PaymentSummary;
+      pix: PaymentSummary;
+      debito: PaymentSummary;
+      credito: PaymentSummary;
+    } = {
       dinheiro: { count: 0, total: 0 },
       pix: { count: 0, total: 0 },
       debito: { count: 0, total: 0 },

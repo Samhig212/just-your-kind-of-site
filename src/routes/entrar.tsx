@@ -348,6 +348,19 @@ function EntrarPage() {
   // Auth handlers
   const handleOAuthAuth = async (provider: "google" | "facebook" | "apple") => {
     try {
+      if (provider === "facebook") {
+        const fallback = await supabase.auth.signInWithOAuth({
+          provider: "facebook",
+          options: {
+            redirectTo: window.location.origin + "/entrar",
+          },
+        });
+        if (fallback?.error) {
+          toast.error("Não foi possível iniciar com Facebook.");
+        }
+        return;
+      }
+
       const r = await lovable.auth.signInWithOAuth(provider, {
         redirect_uri: window.location.origin + "/entrar",
       });

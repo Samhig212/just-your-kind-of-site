@@ -94,12 +94,14 @@ export function PdvCustomerSelector({
 
     setIsSubmitting(true);
     try {
-      const res = await createCliente({
+      const payload: { nome: string; email?: string; telefone?: string; cpf?: string } = {
         nome: nome.trim(),
-        telefone: telefone.trim() || undefined,
-        email: email.trim() || undefined,
-        cpf: cpf.trim() || undefined,
-      });
+      };
+      if (telefone.trim()) payload.telefone = telefone.trim();
+      if (email.trim()) payload.email = email.trim();
+      if (cpf.trim()) payload.cpf = cpf.trim();
+
+      const res = await createCliente(payload);
 
       toast.success(res.mensagem || "Cliente cadastrado com sucesso no MySQL!");
       onSelectCustomer(res.cliente);

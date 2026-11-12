@@ -60,12 +60,13 @@ function ClientesPage() {
   const createMutation = useMutation({
     mutationFn: async () => {
       if (!formName.trim()) throw new Error("O nome do cliente é obrigatório");
-      return await createCliente({
+      const payload: { nome: string; email?: string; telefone?: string; cpf?: string } = {
         nome: formName.trim(),
-        email: formEmail.trim() || undefined,
-        telefone: formPhone.trim() || undefined,
-        cpf: formCpf.trim() || undefined,
-      });
+      };
+      if (formEmail.trim()) payload.email = formEmail.trim();
+      if (formPhone.trim()) payload.telefone = formPhone.trim();
+      if (formCpf.trim()) payload.cpf = formCpf.trim();
+      return await createCliente(payload);
     },
     onSuccess: () => {
       toast.success("Cliente cadastrado com sucesso!");
