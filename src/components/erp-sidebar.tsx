@@ -6,6 +6,8 @@ import {
   Users,
   BarChart3,
   Receipt,
+  MessageSquareText,
+  Sparkles,
   Home,
   LogOut,
   ChevronLeft,
@@ -75,6 +77,13 @@ export function ErpSidebar({ collapsed: controlledCollapsed, onToggleCollapse }:
       match: ["/fechamento-caixa"],
     },
     {
+      title: "Chat IA & Dúvidas",
+      href: "/ajuda-ia",
+      icon: MessageSquareText,
+      badge: "IA",
+      match: ["/ajuda-ia", "/chat", "/assistente"],
+    },
+    {
       title: "Voltar ao Site Principal",
       href: "/",
       icon: Home,
@@ -142,7 +151,14 @@ export function ErpSidebar({ collapsed: controlledCollapsed, onToggleCollapse }:
                   isActive ? "text-[#090b10]" : "text-[#facc15]/80 group-hover:text-[#facc15]"
                 }`}
               />
-              {!isCollapsed && <span className="truncate leading-normal">{item.title}</span>}
+              {!isCollapsed && <span className="truncate flex-1 leading-normal">{item.title}</span>}
+              {!isCollapsed && (item as any).badge && (
+                <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-md ${
+                  isActive ? "bg-black text-[#facc15]" : "bg-[#facc15]/20 text-[#facc15] border border-[#facc15]/30"
+                }`}>
+                  {(item as any).badge}
+                </span>
+              )}
             </Link>
           );
         })}

@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedAjudaIaRouteImport } from './routes/_authenticated/ajuda-ia'
 import { Route as AuthenticatedClientesRouteImport } from './routes/_authenticated/clientes'
 import { Route as AuthenticatedEstoqueRouteImport } from './routes/_authenticated/estoque'
 import { Route as AuthenticatedFechamentoCaixaRouteImport } from './routes/_authenticated/fechamento-caixa'
@@ -43,6 +44,11 @@ const EntrarRoute = EntrarRouteImport.update({
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAjudaIaRoute = AuthenticatedAjudaIaRouteImport.update({
+  id: '/ajuda-ia',
+  path: '/ajuda-ia',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedClientesRoute = AuthenticatedClientesRouteImport.update({
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/entrar': typeof EntrarRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/ajuda-ia': typeof AuthenticatedAjudaIaRoute
   '/clientes': typeof AuthenticatedClientesRoute
   '/estoque': typeof AuthenticatedEstoqueRoute
   '/fechamento-caixa': typeof AuthenticatedFechamentoCaixaRoute
@@ -94,6 +101,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/entrar': typeof EntrarRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/ajuda-ia': typeof AuthenticatedAjudaIaRoute
   '/clientes': typeof AuthenticatedClientesRoute
   '/estoque': typeof AuthenticatedEstoqueRoute
   '/fechamento-caixa': typeof AuthenticatedFechamentoCaixaRoute
@@ -108,6 +116,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/entrar': typeof EntrarRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/ajuda-ia': typeof AuthenticatedAjudaIaRoute
   '/_authenticated/clientes': typeof AuthenticatedClientesRoute
   '/_authenticated/estoque': typeof AuthenticatedEstoqueRoute
   '/_authenticated/fechamento-caixa': typeof AuthenticatedFechamentoCaixaRoute
@@ -122,6 +131,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/entrar'
     | '/admin'
+    | '/ajuda-ia'
     | '/clientes'
     | '/estoque'
     | '/fechamento-caixa'
@@ -134,6 +144,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/entrar'
     | '/admin'
+    | '/ajuda-ia'
     | '/clientes'
     | '/estoque'
     | '/fechamento-caixa'
@@ -147,6 +158,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/entrar'
     | '/_authenticated/admin'
+    | '/_authenticated/ajuda-ia'
     | '/_authenticated/clientes'
     | '/_authenticated/estoque'
     | '/_authenticated/fechamento-caixa'
@@ -199,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/ajuda-ia': {
+      id: '/_authenticated/ajuda-ia'
+      path: '/ajuda-ia'
+      fullPath: '/ajuda-ia'
+      preLoaderRoute: typeof AuthenticatedAjudaIaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/clientes': {
       id: '/_authenticated/clientes'
       path: '/clientes'
@@ -246,6 +265,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAjudaIaRoute: typeof AuthenticatedAjudaIaRoute
   AuthenticatedClientesRoute: typeof AuthenticatedClientesRoute
   AuthenticatedEstoqueRoute: typeof AuthenticatedEstoqueRoute
   AuthenticatedFechamentoCaixaRoute: typeof AuthenticatedFechamentoCaixaRoute
@@ -256,6 +276,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedAjudaIaRoute: AuthenticatedAjudaIaRoute,
   AuthenticatedClientesRoute: AuthenticatedClientesRoute,
   AuthenticatedEstoqueRoute: AuthenticatedEstoqueRoute,
   AuthenticatedFechamentoCaixaRoute: AuthenticatedFechamentoCaixaRoute,

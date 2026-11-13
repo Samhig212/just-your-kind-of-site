@@ -42,6 +42,12 @@ import {
   CheckSquare,
   Camera,
   Flame,
+  Barcode,
+  Volume2,
+  VolumeX,
+  Keyboard,
+  Tag,
+  Radio,
 } from "lucide-react";
 import { ErpLayout } from "@/components/erp-layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -98,6 +104,51 @@ const payments: { name: Payment; icon: typeof Banknote }[] = [
   { name: "Cartão de crédito", icon: CreditCard },
   { name: "Cartão de débito", icon: CreditCard },
 ];
+
+function speakBalcaoText(text: string, enabled = true) {
+  if (!enabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const clean = text
+      .replace(/[*_#`]/g, "")
+      .replace(/R\$\s*([\d,.]+)/g, "$1 reais");
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = "pt-BR";
+    utterance.rate = 1.1;
+    window.speechSynthesis.speak(utterance);
+  } catch (err) {
+    console.warn("Erro no sintetizador de voz do PDV:", err);
+  }
+}
+
+function playScannerBeepSound(success = true) {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    if (success) {
+      osc.frequency.setValueAtTime(1760, ctx.currentTime);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.08);
+    } else {
+      osc.frequency.setValueAtTime(320, ctx.currentTime);
+      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.22);
+    }
+  } catch {}
+}
 
 const catIcons: Record<string, typeof Beer> = {
   Cervejas: Beer,
@@ -220,6 +271,27 @@ function Pdv() {
   const [promotionsModalOpen, setPromotionsModalOpen] = useState(false);
   const [, setPhotosUpdateCounter] = useState(0);
 
+  // Estados do Terminal de Balcão e Bipador
+  const [scannerInput, setScannerInput] = useState("");
+  const [scannerQty, setScannerQty] = useState(1);
+  const [speechEnabled, setSpeechEnabled] = useState(true);
+  const [priceCheckMode, setPriceCheckMode] = useState(false);
+  const [lastScannedProduct, setLastScannedProduct] = useState<{
+    id: string;
+    name: string;
+    price: number;
+    qty: number;
+    category?: string;
+    image_url?: string | null;
+    description?: string;
+  } | null>(null);
+
+  const scannerInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    scannerInputRef.current?.focus();
+  }, []);
+
   useEffect(() => {
     const handleSyncPhotos = () => setPhotosUpdateCounter((c) => c + 1);
     window.addEventListener("adega-photos-updated", handleSyncPhotos);
@@ -340,7 +412,136 @@ function Pdv() {
     setSelectedCustomer(null);
     setCustomerObservation("");
     setCheckoutOpen(false);
+    setLastScannedProduct(null);
+    setScannerInput("");
+    setScannerQty(1);
+    setTimeout(() => scannerInputRef.current?.focus(), 50);
   };
+
+  const handleScanOrSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const raw = scannerInput.trim();
+    if (!raw) return;
+
+    let targetQty = scannerQty > 0 ? scannerQty : 1;
+    let queryToken = raw;
+
+    if (raw.includes("*")) {
+      const parts = raw.split("*");
+      const multiplier = parseInt(parts[0], 10);
+      if (!isNaN(multiplier) && multiplier > 0 && parts[1]) {
+        targetQty = multiplier;
+        queryToken = parts[1].trim();
+      }
+    }
+
+    const tokenNorm = queryToken.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+    // 1. Procura por código de barras exato
+    let matched = products.find((p) => p.codigo_barras && p.codigo_barras.trim() === queryToken);
+
+    // 2. Procura por ID numérico ou string exata
+    if (!matched) {
+      matched = products.find((p) => String(p.id).trim() === queryToken);
+    }
+
+    // 3. Procura por nome normalizado exato
+    if (!matched) {
+      matched = products.find((p) =>
+        p.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") === tokenNorm
+      );
+    }
+
+    // 4. Procura por nome que contenha a palavra-chave
+    if (!matched) {
+      matched = products.find((p) =>
+        p.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(tokenNorm)
+      );
+    }
+
+    if (!matched) {
+      playScannerBeepSound(false);
+      speakBalcaoText("Produto não encontrado", speechEnabled);
+      toast.error(`Produto ou código "${queryToken}" não encontrado no sistema.`);
+      setScannerInput("");
+      setTimeout(() => scannerInputRef.current?.focus(), 50);
+      return;
+    }
+
+    // Se estiver em modo consulta de preço:
+    if (priceCheckMode) {
+      playScannerBeepSound(true);
+      setLastScannedProduct({
+        id: matched.id,
+        name: matched.name,
+        price: matched.price,
+        qty: 1,
+        category: matched.category,
+        image_url: matched.image_url,
+        description: matched.description,
+      });
+      speakBalcaoText(`${matched.name} custa ${brl(matched.price)}`, speechEnabled);
+      toast.info(`[Consulta] ${matched.name}: ${brl(matched.price)}`);
+      setScannerInput("");
+      setTimeout(() => scannerInputRef.current?.focus(), 50);
+      return;
+    }
+
+    // Modo normal: Adiciona ao balcão
+    playScannerBeepSound(true);
+    change(matched.id, targetQty);
+
+    const projectedSubtotal = itemsTotal + matched.price * targetQty + freightFee;
+
+    setLastScannedProduct({
+      id: matched.id,
+      name: matched.name,
+      price: matched.price,
+      qty: targetQty,
+      category: matched.category,
+      image_url: matched.image_url,
+      description: matched.description,
+    });
+
+    const speechText = `${matched.name}, ${brl(matched.price)}. Total da comanda: ${brl(projectedSubtotal)}`;
+    speakBalcaoText(speechText, speechEnabled);
+
+    toast.success(`${targetQty}x "${matched.name}" bipado no balcão!`, {
+      description: `Valor: ${brl(matched.price * targetQty)} | Total da comanda: ${brl(projectedSubtotal)}`,
+    });
+
+    setScannerInput("");
+    setScannerQty(1);
+    setTimeout(() => scannerInputRef.current?.focus(), 50);
+  };
+
+  const handleAnnounceTotal = () => {
+    if (items.length === 0) {
+      speakBalcaoText("Nenhum produto na comanda", speechEnabled);
+      return;
+    }
+    speakBalcaoText(`O total ficou em ${brl(total)}`, true);
+    toast.info(`Anunciado para o cliente: Total ${brl(total)}`);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F2") {
+        e.preventDefault();
+        scannerInputRef.current?.focus();
+      }
+      if (e.key === "F4") {
+        e.preventDefault();
+        resetSaleEnvironment();
+      }
+      if (e.key === "F9") {
+        e.preventDefault();
+        setPriceCheckMode((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const handleShareWhatsAppComanda = () => {
     if (items.length === 0) {
@@ -493,239 +694,369 @@ function Pdv() {
     <ErpLayout salesTotal={dayTotal}>
       <div className="mx-auto w-full max-w-[1750px] pb-6">
         <div className="grid gap-4 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_390px] items-start">
-          {/* Coluna Esquerda: Categorias e Grid de Produtos Menores */}
-          <div className="flex flex-col min-w-0">
-            {/* Atalhos Rápidos do PDV: Ajustar Fotos e Promoções do Site */}
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-0.5">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    setPhotoModalSelectedProductId(null);
-                    setPhotoModalOpen(true);
-                  }}
-                  className="h-8 rounded-xl border border-[#1e2330] bg-[#0c0e14] hover:border-[#facc15] hover:bg-[#161b26] text-white text-xs font-bold transition shadow-sm"
-                >
-                  <Camera className="h-3.5 w-3.5 mr-1.5 text-[#facc15]" />
-                  Ajustar Fotos de Produtos
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setPromotionsModalOpen(true)}
-                  className="h-8 rounded-xl border border-[#1e2330] bg-[#0c0e14] hover:border-rose-500 hover:bg-[#161b26] text-white text-xs font-bold transition shadow-sm"
-                >
-                  <Flame className="h-3.5 w-3.5 mr-1.5 text-rose-400" />
-                  Promoções do Site
-                </Button>
+          {/* Coluna Esquerda: Terminal de Balcão e Bipagem Rápida (Exclusivo para Balcão) */}
+          <div className="flex flex-col gap-3 min-w-0">
+            {/* 1. Barra de Ações Rápidas & Leitor de Código de Barras */}
+            <div className="rounded-2xl border border-[#1e2330] bg-[#0c0e14] p-4 shadow-xl space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-400/10 text-[#facc15] border border-amber-400/30">
+                    <Barcode className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
+                      Bipador & Leitor de Balcão
+                      <span className="inline-block h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                    </span>
+                    <span className="text-[10px] text-[#94a3b8] block">
+                      Aponte o leitor de código de barras ou digite o código/nome do item
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {/* Botão de Voz do Balcão */}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSpeechEnabled(!speechEnabled);
+                      toast.info(speechEnabled ? "Áudio desativado no balcão." : "Áudio ativado no balcão.");
+                    }}
+                    className={`h-8 rounded-xl border text-xs font-bold transition ${
+                      speechEnabled
+                        ? "border-[#facc15] bg-[#facc15]/10 text-[#facc15]"
+                        : "border-[#1e2330] bg-[#111622] text-[#94a3b8]"
+                    }`}
+                  >
+                    {speechEnabled ? <Volume2 className="h-3.5 w-3.5 mr-1" /> : <VolumeX className="h-3.5 w-3.5 mr-1" />}
+                    {speechEnabled ? "Voz Ativa" : "Voz Mudo"}
+                  </Button>
+
+                  {/* Botão de Modo Consulta de Preço (F9) */}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const next = !priceCheckMode;
+                      setPriceCheckMode(next);
+                      if (next) {
+                        toast.info("Modo Consulta de Preço ativado: Bipe um item para ver o preço sem adicionar na comanda.");
+                        speakBalcaoText("Modo consulta de preço ativado", speechEnabled);
+                      } else {
+                        toast.info("Modo Venda normal ativado.");
+                      }
+                      setTimeout(() => scannerInputRef.current?.focus(), 50);
+                    }}
+                    className={`h-8 rounded-xl border text-xs font-bold transition ${
+                      priceCheckMode
+                        ? "border-cyan-400 bg-cyan-400/20 text-cyan-300 ring-1 ring-cyan-400"
+                        : "border-[#1e2330] bg-[#111622] text-[#94a3b8] hover:text-white"
+                    }`}
+                  >
+                    <Search className="h-3.5 w-3.5 mr-1 text-cyan-400" />
+                    {priceCheckMode ? "Consultando Preço (F9)" : "Consultar Preço (F9)"}
+                  </Button>
+                </div>
               </div>
 
-              <span className="hidden sm:inline-block text-[11px] font-semibold text-[#94a3b8]">
-                {products.length} produtos cadastrados
-              </span>
-            </div>
+              {/* Formulário de Bipagem Rápida */}
+              <form onSubmit={handleScanOrSubmit} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <div className="relative flex-1">
+                  <Barcode className="absolute left-3.5 top-3.5 h-5 w-5 text-[#facc15]" />
+                  <input
+                    ref={scannerInputRef}
+                    type="text"
+                    value={scannerInput}
+                    onChange={(e) => setScannerInput(e.target.value)}
+                    placeholder={
+                      priceCheckMode
+                        ? "🔍 Bipe para CONSULTAR O PREÇO do produto..."
+                        : "Bipar código de barras, digitar ID (1, 2) ou Nome da bebida e teclar ENTER..."
+                    }
+                    className={`h-12 w-full rounded-xl border pl-11 pr-4 text-sm font-bold text-white placeholder:text-[#64748b] outline-none transition shadow-inner ${
+                      priceCheckMode
+                        ? "border-cyan-400 bg-[#070b14] focus:ring-2 focus:ring-cyan-400"
+                        : "border-amber-400/50 bg-[#07090e] focus:border-[#facc15] focus:ring-2 focus:ring-[#facc15]/30"
+                    }`}
+                  />
+                  {scannerInput && (
+                    <button
+                      type="button"
+                      onClick={() => setScannerInput("")}
+                      className="absolute right-3 top-3.5 text-[#64748b] hover:text-white"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  )}
+                </div>
 
-            {/* Categorias com elemento arrastável e botões laterais */}
-            <div className="rounded-2xl border border-[#1e2330] bg-[#0c0e14] p-2.5 shadow-sm space-y-2">
-              <div className="relative flex items-center gap-1.5">
-                <div className="relative flex items-center gap-1.5 w-full">
+                {/* Multiplicador de Quantidade */}
+                <div className="flex items-center gap-1 bg-[#07090e] border border-[#1e2330] rounded-xl px-2 h-12 shrink-0">
+                  <span className="text-[11px] font-bold text-[#94a3b8] mr-1">Qtd:</span>
                   <button
                     type="button"
-                    onClick={() => scrollCategoriesBy(-240)}
-                    aria-label="Rolar categorias para a esquerda"
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border/70 bg-background text-muted-foreground transition hover:border-primary hover:text-primary"
+                    onClick={() => setScannerQty((q) => Math.max(1, q - 1))}
+                    className="h-7 w-7 rounded-lg bg-white/5 hover:bg-white/10 text-white flex items-center justify-center font-bold"
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    -
                   </button>
-
-                  <div
-                    ref={catScrollRef}
-                    onScroll={updateCatScrollMetrics}
-                    onMouseDown={(e) => {
-                      const el = catScrollRef.current;
-                      if (!el) return;
-                      isDraggingCat.current = true;
-                      dragStartX.current = e.pageX - el.offsetLeft;
-                      dragScrollLeft.current = el.scrollLeft;
-                    }}
-                    onMouseLeave={() => {
-                      isDraggingCat.current = false;
-                    }}
-                    onMouseUp={() => {
-                      isDraggingCat.current = false;
-                    }}
-                    onMouseMove={(e) => {
-                      if (!isDraggingCat.current || !catScrollRef.current) return;
-                      e.preventDefault();
-                      const x = e.pageX - catScrollRef.current.offsetLeft;
-                      const walk = (x - dragStartX.current) * 1.5;
-                      catScrollRef.current.scrollLeft = dragScrollLeft.current - walk;
-                    }}
-                    className="flex flex-1 gap-1.5 overflow-x-auto py-0.5 cursor-grab active:cursor-grabbing select-none no-scrollbar"
-                  >
-                    {chips.map(({ name, icon: Icon }) => (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => setCat(name)}
-                        className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                          cat === name
-                            ? "border-[#facc15] bg-[#facc15] text-[#090b10] shadow-[0_2px_12px_rgba(250,204,21,0.25)] font-black"
-                            : "border-[#1e2330] bg-[#07090e] text-[#94a3b8] hover:border-[#facc15]/50 hover:text-white"
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" /> {name}
-                      </button>
-                    ))}
-                  </div>
-
+                  <span className="w-7 text-center font-mono text-sm font-black text-[#facc15]">
+                    {scannerQty}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => scrollCategoriesBy(240)}
-                    aria-label="Rolar categorias para a direita"
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[#1e2330] bg-[#07090e] text-[#94a3b8] transition hover:border-[#facc15] hover:text-[#facc15]"
+                    onClick={() => setScannerQty((q) => q + 1)}
+                    className="h-7 w-7 rounded-lg bg-white/5 hover:bg-white/10 text-[#facc15] flex items-center justify-center font-bold"
                   >
-                    <ChevronRight className="h-4 w-4" />
+                    +
                   </button>
                 </div>
 
-                {/* Barra deslizante para arrastar categorias */}
-                {catCanScroll && (
-                  <div className="flex items-center gap-2.5 px-1">
-                    <span className="flex items-center gap-1 text-[10px] font-semibold text-[#94a3b8] shrink-0">
-                      <MoveHorizontal className="h-3 w-3 text-[#facc15]" />
-                      Arraste as categorias:
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={catScrollProgress}
-                      onChange={(e) => handleCatRangeChange(Number(e.target.value))}
-                      aria-label="Arrastar lista de categorias do PDV"
-                      className="h-1.5 w-full max-w-xs cursor-ew-resize appearance-none rounded-full bg-[#181c28] accent-[#facc15]"
-                    />
-                  </div>
-                )}
+                <Button
+                  type="submit"
+                  disabled={!scannerInput.trim()}
+                  className={`h-12 px-5 rounded-xl font-black text-xs sm:text-sm shadow-md transition disabled:opacity-40 shrink-0 ${
+                    priceCheckMode
+                      ? "bg-cyan-500 hover:bg-cyan-400 text-[#090b10]"
+                      : "bg-[#facc15] hover:bg-amber-300 text-[#090b10]"
+                  }`}
+                >
+                  <Plus className="h-4 w-4 mr-1.5" />
+                  {priceCheckMode ? "Consultar" : "Bipar / Inserir"}
+                </Button>
+              </form>
+
+              {/* Atalhos e Botões de Fotos/Promoções */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5 text-[11px] text-[#94a3b8]">
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1 font-mono">
+                    <Keyboard className="h-3.5 w-3.5 text-[#facc15]" />
+                    <strong className="text-white">Enter:</strong> Bipar
+                  </span>
+                  <span className="hidden sm:inline-flex items-center gap-1 font-mono">
+                    <strong className="text-white">F2:</strong> Focar Leitor
+                  </span>
+                  <span className="hidden sm:inline-flex items-center gap-1 font-mono">
+                    <strong className="text-white">F9:</strong> Consultar Preço
+                  </span>
+                  <span className="hidden sm:inline-flex items-center gap-1 font-mono">
+                    <strong className="text-white">F4:</strong> Limpar
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoModalSelectedProductId(null);
+                      setPhotoModalOpen(true);
+                    }}
+                    className="text-[#94a3b8] hover:text-[#facc15] flex items-center gap-1 transition"
+                  >
+                    <Camera className="h-3 w-3" /> Ajustar Fotos
+                  </button>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={() => setPromotionsModalOpen(true)}
+                    className="text-[#94a3b8] hover:text-rose-400 flex items-center gap-1 transition"
+                  >
+                    <Flame className="h-3 w-3" /> Promoções do Site
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Grid de Produtos Menores no PDV (5 colunas) */}
-            <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-5 gap-2.5">
-              {filteredProducts.map((p) => {
-                const q = cart[p.id] ?? 0;
-                const stock = p.stock_quantity ?? 100;
-                const isOutOfStock = stock <= 0;
+            {/* 2. Visor Digital do Balcão (Customer Screen Display) */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 shrink-0">
+              {/* Bloco Esquerda: Último Produto Bipado */}
+              <div className="md:col-span-7 rounded-2xl border border-[#1e2330] bg-[#0c0e14] p-3.5 flex items-center gap-3.5 shadow-lg">
+                <div className="h-20 w-20 rounded-xl bg-[#07090e] border border-white/10 flex items-center justify-center p-1.5 shrink-0 overflow-hidden shadow-md">
+                  {lastScannedProduct ? (
+                    <ProductPhoto
+                      url={lastScannedProduct.image_url}
+                      name={lastScannedProduct.name}
+                      description={lastScannedProduct.description}
+                      objectFit="contain"
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <Barcode className="h-8 w-8 text-[#64748b] opacity-60" />
+                  )}
+                </div>
 
-                return (
-                  <div
-                    key={p.id}
-                    onClick={() => {
-                      if (!isOutOfStock) change(p.id, 1);
-                    }}
-                    className={`group relative flex flex-col justify-between rounded-2xl border p-2.5 transition duration-200 select-none bg-[#0c0e14] ${
-                      isOutOfStock
-                        ? "border-[#1e2330] opacity-50 cursor-not-allowed"
-                        : "border-[#1e2330] hover:border-[#facc15]/60 hover:shadow-lg cursor-pointer"
-                    } ${q > 0 ? "border-[#facc15] ring-1 ring-[#facc15]/40" : ""}`}
-                  >
-                    {/* Badge de Estoque no Topo Esquerdo */}
-                    <div className="absolute top-2.5 left-2.5 z-10">
-                      <span
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
-                          isOutOfStock
-                            ? "bg-red-500 text-white"
-                            : "bg-black/85 text-white border border-white/10"
-                        }`}
-                      >
-                        {isOutOfStock ? "Esgotado" : `${stock} un`}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 mb-0.5">
+                    <span className="text-[10px] uppercase font-black tracking-wider text-[#facc15]">
+                      {lastScannedProduct ? "Último Item Bipado" : "Aguardando Item..."}
+                    </span>
+                    {priceCheckMode && (
+                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-400">
+                        Consulta
                       </span>
-                    </div>
-
-                    {/* Botão de Ajustar Foto Direto no Card do Produto */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPhotoModalSelectedProductId(p.id);
-                        setPhotoModalOpen(true);
-                      }}
-                      className="absolute top-2.5 right-2.5 z-10 h-6 w-6 rounded-lg bg-black/80 border border-white/15 text-[#94a3b8] hover:text-[#facc15] hover:border-[#facc15] flex items-center justify-center opacity-70 group-hover:opacity-100 transition shadow-sm"
-                      title={`Ajustar foto de ${p.name}`}
-                    >
-                      <Camera className="h-3 w-3" />
-                    </button>
-
-                    {q > 0 && (
-                      <div className="absolute bottom-16 right-2.5 z-10">
-                        <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#facc15] px-1 text-[10px] font-black text-[#090b10] shadow-sm">
-                          {q}x
-                        </span>
-                      </div>
                     )}
+                  </div>
 
-                    {/* Foto do Produto em Destaque Total (Preenchendo todo o campo, sem borda branca) */}
-                    <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-[#07090e] border border-white/5 flex items-center justify-center">
-                      <ProductPhoto
-                        url={p.image_url ?? null}
-                        name={p.name}
-                        description={p.description}
-                        objectFit="cover"
-                        className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${
-                          isOutOfStock ? "grayscale" : ""
-                        }`}
-                      />
-                    </div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-white truncate">
+                    {lastScannedProduct ? lastScannedProduct.name : "Nenhum produto lido ainda"}
+                  </h3>
 
-                    {/* Dados do Produto */}
-                    <div className="mt-2 flex-1 flex flex-col justify-between">
-                      <div>
-                        <h4
-                          className="font-bold text-xs sm:text-sm text-white truncate"
-                          title={p.name}
-                        >
-                          {p.name}
-                        </h4>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#94a3b8] truncate mt-0.5">
-                          {p.category}
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="text-base sm:text-lg font-black text-[#facc15]">
+                      {lastScannedProduct ? brl(lastScannedProduct.price) : "R$ 0,00"}
+                    </span>
+                    {lastScannedProduct && lastScannedProduct.qty > 1 && (
+                      <span className="text-xs text-[#94a3b8] font-bold">
+                        (x{lastScannedProduct.qty} = {brl(lastScannedProduct.price * lastScannedProduct.qty)})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {lastScannedProduct && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      speakBalcaoText(
+                        `${lastScannedProduct.name}, ${brl(lastScannedProduct.price)}`,
+                        true
+                      );
+                    }}
+                    className="h-9 w-9 rounded-xl bg-white/5 hover:bg-white/10 text-[#facc15] flex items-center justify-center shrink-0 transition"
+                    title="Ouvir preço do item em voz alta"
+                  >
+                    <Volume2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* Bloco Direita: Visor Gigante do Total a Pagar com Botão de Fala */}
+              <div className="md:col-span-5 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-[#121622] to-[#0c0e14] p-3.5 flex flex-col justify-between shadow-[0_0_25px_rgba(250,204,21,0.12)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] uppercase font-black tracking-wider text-[#94a3b8]">
+                    TOTAL DO BALCÃO
+                  </span>
+                  <span className="text-[11px] font-bold text-white bg-white/10 px-2 py-0.5 rounded-full">
+                    {count} {count === 1 ? "item" : "itens"}
+                  </span>
+                </div>
+
+                <div className="my-1">
+                  <span className="font-mono text-3xl sm:text-4xl font-black text-[#facc15] tracking-tight block">
+                    {brl(total)}
+                  </span>
+                </div>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleAnnounceTotal}
+                  className="h-8 w-full bg-[#facc15] hover:bg-amber-300 text-[#090b10] font-black text-xs rounded-xl shadow-md transition"
+                >
+                  <Volume2 className="h-3.5 w-3.5 mr-1.5" />
+                  Falar Valor para o Cliente
+                </Button>
+              </div>
+            </div>
+
+            {/* 3. Tabela de Itens Bipados no Balcão */}
+            <div className="rounded-2xl border border-[#1e2330] bg-[#0c0e14] p-4 shadow-xl flex-1 flex flex-col min-h-[300px]">
+              <div className="flex items-center justify-between border-b border-white/5 pb-2.5 mb-2.5">
+                <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
+                  <Receipt className="h-4 w-4 text-[#facc15]" />
+                  Comanda Atual de Balcão ({items.length} itens distintos)
+                </span>
+                {items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetSaleEnvironment}
+                    className="text-xs text-[#94a3b8] hover:text-red-400 font-bold transition flex items-center gap-1"
+                  >
+                    <RotateCcw className="h-3 w-3" /> Limpar Todos
+                  </button>
+                )}
+              </div>
+
+              {items.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-[#64748b]">
+                  <div className="h-16 w-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-3 text-[#94a3b8]">
+                    <Barcode className="h-8 w-8 stroke-[1.5]" />
+                  </div>
+                  <h4 className="text-sm font-bold text-white">Nenhum item bipado no momento</h4>
+                  <p className="text-xs text-[#94a3b8] max-w-sm mt-1">
+                    Aponte o leitor de código de barras ou digite o código/nome do produto no campo acima e aperte ENTER para registrar.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 max-h-[360px] scrollbar-thin">
+                  {items.map((i, idx) => (
+                    <div
+                      key={i.id}
+                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-white/5 bg-[#07090e] hover:border-amber-400/30 transition text-xs"
+                    >
+                      <span className="font-mono text-[11px] font-bold text-[#64748b] w-5 text-center">
+                        #{idx + 1}
+                      </span>
+
+                      <div className="h-10 w-10 rounded-lg overflow-hidden bg-[#05070a] border border-white/10 shrink-0 flex items-center justify-center p-1">
+                        <ProductPhoto
+                          url={i.image_url}
+                          name={i.name}
+                          description={i.description}
+                          objectFit="contain"
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-white truncate text-xs sm:text-sm">{i.name}</p>
+                        <p className="text-[10px] text-[#94a3b8]">
+                          {i.category} · Unit: <span className="text-white font-bold">{brl(i.price)}</span>
                         </p>
                       </div>
 
-                      <div className="mt-2 flex items-center justify-between pt-1.5 border-t border-[#181c28]">
-                        <span className="text-xs sm:text-sm font-black text-[#facc15]">
-                          {brl(p.price)}
+                      {/* Controle de Quantidade */}
+                      <div className="flex items-center gap-1 bg-[#121622] border border-white/10 rounded-lg p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => change(i.id, -1)}
+                          className="h-6 w-6 rounded bg-white/5 hover:bg-white/10 text-white flex items-center justify-center font-bold"
+                        >
+                          -
+                        </button>
+                        <span className="w-6 text-center font-bold text-[#facc15] font-mono">
+                          {i.qty}
                         </span>
-
-                        {isOutOfStock ? (
-                          <span className="text-[11px] font-bold text-red-500">Zerado</span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              change(p.id, 1);
-                            }}
-                            className="h-6 w-6 rounded-full bg-[#facc15] text-[#090b10] flex items-center justify-center font-black hover:bg-amber-300 active:scale-95 transition shadow-sm"
-                            aria-label={`Adicionar ${p.name}`}
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => change(i.id, 1)}
+                          className="h-6 w-6 rounded bg-white/5 hover:bg-white/10 text-[#facc15] flex items-center justify-center font-bold"
+                        >
+                          +
+                        </button>
                       </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
 
-            {filteredProducts.length === 0 && (
-              <div className="my-16 text-center text-muted-foreground">
-                <Package className="mx-auto h-10 w-10 text-muted-foreground/40" />
-                <p className="mt-2 font-bold text-sm">Nenhum produto nesta categoria</p>
-                <p className="text-xs">Selecione outra categoria acima.</p>
-              </div>
-            )}
+                      {/* Subtotal do Item */}
+                      <span className="font-mono text-xs sm:text-sm font-black text-[#facc15] w-20 text-right">
+                        {brl(i.price * i.qty)}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => change(i.id, -i.qty)}
+                        className="h-7 w-7 rounded-lg text-[#64748b] hover:text-red-400 hover:bg-red-500/10 flex items-center justify-center transition"
+                        title="Remover item"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Coluna Direita: Comanda de Balcão (Estilo ERP idêntico à foto) */}

@@ -28,7 +28,11 @@ export function ProductPhoto({
           alt={name}
           loading="lazy"
           onError={() => setHasError(true)}
-          className={`h-full w-full ${objectFit === "cover" ? "object-cover" : "object-contain"}`}
+          className={`transition-all duration-300 ${
+            objectFit === "cover"
+              ? "h-full w-full object-cover"
+              : "max-h-full max-w-full object-contain p-1"
+          }`}
         />
       ) : (
         <ImageOff aria-label={`Sem foto: ${name}`} className="h-8 w-8 text-muted-foreground" />

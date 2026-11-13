@@ -1050,14 +1050,14 @@ function Index() {
                     {p.discountBadge}
                   </span>
 
-                  {/* Foto da Bebida com Preenchimento Total (Sem borda branca) */}
-                  <div className="relative mt-6 overflow-hidden rounded-2xl bg-[#07090e] border border-white/10 flex items-center justify-center">
+                  {/* Foto da Bebida com o Produto Aparecendo 100% Completo (Sem Cortar Garrafa) */}
+                  <div className="relative mt-6 h-56 sm:h-64 w-full overflow-hidden rounded-2xl bg-[#07090e] border border-white/10 flex items-center justify-center p-2.5">
                     <ProductPhoto
                       url={p.image_url}
                       name={p.name}
                       description={p.description}
-                      objectFit="cover"
-                      className="aspect-square h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      objectFit="contain"
+                      className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
                     />
                   </div>
 
@@ -1241,14 +1241,14 @@ function Index() {
                       </span>
                     )}
 
-                    {/* Foto da Garrafa/Lata Preenchendo Todo o Campo (Sem borda branca) */}
-                    <div className="relative overflow-hidden rounded-xl bg-[#07090e] border border-white/5 flex items-center justify-center aspect-square">
+                    {/* Foto da Garrafa/Lata Inteira sem Cortar (Sem borda branca) */}
+                    <div className="relative overflow-hidden rounded-xl bg-[#07090e] border border-white/5 flex items-center justify-center aspect-square p-2">
                       <ProductPhoto
                         url={p.image_url}
                         name={p.name}
                         description={p.description}
-                        objectFit="cover"
-                        className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+                        objectFit="contain"
+                        className={`h-full w-full object-contain transition-transform duration-500 group-hover:scale-105 ${
                           isOutOfStock ? "grayscale" : ""
                         }`}
                       />
