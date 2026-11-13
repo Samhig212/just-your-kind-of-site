@@ -49,6 +49,7 @@ import {
   Tag,
   Radio,
   AlertCircle,
+  Receipt,
 } from "lucide-react";
 import { ErpLayout } from "@/components/erp-layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -242,8 +243,9 @@ export const Route = createFileRoute("/_authenticated/pdv")({
 });
 
 function PdvRouteErrorComponent({ error, reset }: { error: any; reset: () => void }) {
+  console.error("Erro no PDV:", error);
   return (
-    <ErpLayout title="Caixa (PDV)">
+    <ErpLayout salesTotal={0}>
       <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
         <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/30">
           <AlertCircle className="h-8 w-8" />
@@ -486,7 +488,7 @@ function Pdv() {
 
     if (raw.includes("*")) {
       const parts = raw.split("*");
-      const multiplier = parseInt(parts[0], 10);
+      const multiplier = parseInt(parts[0] ?? "1", 10);
       if (!isNaN(multiplier) && multiplier > 0 && parts[1]) {
         targetQty = multiplier;
         queryToken = parts[1].trim();
@@ -496,7 +498,7 @@ function Pdv() {
     const tokenNorm = queryToken.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
     // 1. Procura por código de barras exato
-    let matched = products.find((p) => p.codigo_barras && p.codigo_barras.trim() === queryToken);
+    let matched = products.find((p: any) => p.codigo_barras && p.codigo_barras.trim() === queryToken);
 
     // 2. Procura por ID numérico ou string exata
     if (!matched) {
@@ -935,9 +937,9 @@ function Pdv() {
                 <div className="h-20 w-20 rounded-xl bg-[#07090e] border border-white/10 flex items-center justify-center p-1.5 shrink-0 overflow-hidden shadow-md">
                   {lastScannedProduct ? (
                     <ProductPhoto
-                      url={lastScannedProduct.image_url}
+                      url={lastScannedProduct.image_url ?? null}
                       name={lastScannedProduct.name}
-                      description={lastScannedProduct.description}
+                      description={lastScannedProduct.description ?? ""}
                       objectFit="contain"
                       className="h-full w-full object-contain"
                     />
@@ -1061,9 +1063,9 @@ function Pdv() {
 
                       <div className="h-10 w-10 rounded-lg overflow-hidden bg-[#05070a] border border-white/10 shrink-0 flex items-center justify-center p-1">
                         <ProductPhoto
-                          url={i.image_url}
+                          url={i.image_url ?? null}
                           name={i.name}
-                          description={i.description}
+                          description={i.description ?? ""}
                           objectFit="contain"
                           className="h-full w-full object-contain"
                         />
@@ -1148,7 +1150,7 @@ function Pdv() {
                       <CheckCircle2 className="h-3 w-3" /> Caixa Livre · Novo Pedido
                     </div>
                     <p className="mt-2 text-xs text-[#94a3b8] max-w-[200px] mx-auto">
-                      Toque nos produtos ao lado para incluir na comanda.
+                      Bipe ou digite o código/nome do produto ao lado para incluir na comanda.
                     </p>
                   </div>
                 </div>

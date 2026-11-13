@@ -29,7 +29,11 @@ export async function productImageUrls<T extends { name?: string; description?: 
         .from("product-images")
         .createSignedUrls(paths, 3600);
       if (!error && data) {
-        urls = new Map(data.map((i) => [i.path, i.signedUrl]));
+        urls = new Map(
+          data
+            .filter((i) => Boolean(i.path && i.signedUrl))
+            .map((i) => [i.path as string, i.signedUrl as string])
+        );
       }
     } catch {
       // Fallback gracioso caso chaves admin não estejam presentes no ambiente local
@@ -38,7 +42,7 @@ export async function productImageUrls<T extends { name?: string; description?: 
 
   return products.map((p) => {
     const remoteUrl = p.image_path ? (urls.get(p.image_path) ?? null) : null;
-    const finalPhoto = getProductPhoto({ name: p.name, description: p.description, image_url: remoteUrl });
+    const finalPhoto = getProductPhoto({ name: p.name ?? "", description: p.description ?? null, image_url: remoteUrl });
     return {
       ...p,
       image_url: finalPhoto ?? remoteUrl,

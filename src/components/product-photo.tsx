@@ -16,7 +16,7 @@ export function ProductPhoto({
   objectFit?: "cover" | "contain";
 }) {
   const [hasError, setHasError] = useState(false);
-  const resolvedUrl = getProductPhoto({ name, description, image_url: url });
+  const resolvedUrl = getProductPhoto({ name, description, image_url: url ?? null });
 
   return (
     <div

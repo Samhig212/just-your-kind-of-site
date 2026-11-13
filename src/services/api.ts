@@ -166,9 +166,9 @@ export async function getProdutos(params?: { categoria?: string; busca?: string 
   const list = await request<ProdutoBackend[]>(`/api/produtos${qs ? `?${qs}` : ""}`);
   return (list ?? []).map((p) => {
     const photo = getProductPhoto({
-      name: p.nome || p.name,
-      description: p.descricao || p.description,
-      image_url: p.imagem_url || p.image_url,
+      name: p.nome || p.name || "",
+      description: p.descricao || p.description || null,
+      image_url: p.imagem_url || p.image_url || null,
     });
     return {
       ...p,

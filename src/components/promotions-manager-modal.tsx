@@ -61,16 +61,19 @@ export function PromotionsManagerModal({
       // Garante sempre 4 slots
       const filled: SitePromotionConfig[] = [];
       for (let i = 0; i < 4; i++) {
-        if (current[i]) {
-          filled.push({ ...current[i] });
-        } else if (DEFAULT_PROMO_CONFIGS[i]) {
-          filled.push({ ...DEFAULT_PROMO_CONFIGS[i] });
-        } else if (products[i]) {
+        const curItem = current[i];
+        const defItem = DEFAULT_PROMO_CONFIGS[i];
+        const prodItem = products[i];
+        if (curItem) {
+          filled.push({ ...curItem });
+        } else if (defItem) {
+          filled.push({ ...defItem });
+        } else if (prodItem) {
           filled.push({
-            productId: products[i].id,
+            productId: prodItem.id,
             badge: "DESCONTO ESPECIAL",
-            promoPrice: products[i].price,
-            originalPrice: products[i].price * 1.15,
+            promoPrice: prodItem.price,
+            originalPrice: prodItem.price * 1.15,
           });
         }
       }

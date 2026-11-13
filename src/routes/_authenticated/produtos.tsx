@@ -436,11 +436,11 @@ function ProdutosPage() {
         onOpenChange={setPhotoModalOpen}
         products={products.map((p) => ({
           id: String(p.id),
-          name: p.name,
-          category: p.category,
-          price: p.price,
-          image_url: p.image_url,
-          description: p.description,
+          name: p.name || "",
+          category: p.category || "Geral",
+          price: Number(p.price || 0),
+          image_url: p.image_url ?? null,
+          description: p.description || "",
         }))}
       />
 
@@ -450,11 +450,11 @@ function ProdutosPage() {
         onOpenChange={setPromotionsModalOpen}
         products={products.map((p) => ({
           id: String(p.id),
-          name: p.name,
-          category: p.category,
-          price: p.price,
-          image_url: p.image_url,
-          description: p.description,
+          name: p.name || "",
+          category: p.category || "Geral",
+          price: Number(p.price || 0),
+          image_url: p.image_url ?? null,
+          description: p.description || "",
         }))}
       />
     </ErpLayout>

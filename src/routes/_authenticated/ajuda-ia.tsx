@@ -41,11 +41,11 @@ interface ChatMessage {
   text: string;
   timestamp: string;
   data?: {
-    type?: "relatorio" | "cliente" | "estoque" | "fiado" | "ajuda";
-    title?: string;
-    metrics?: Array<{ label: string; value: string }>;
-    items?: Array<{ name: string; qty: number; total: string; subtext?: string }>;
-  };
+    type?: "relatorio" | "cliente" | "estoque" | "fiado" | "ajuda" | undefined;
+    title?: string | undefined;
+    metrics?: Array<{ label: string; value: string }> | undefined;
+    items?: Array<{ name: string; qty: number; total: string; subtext?: string }> | undefined;
+  } | undefined;
 }
 
 export function speakUtterance(text: string, enabled = true) {
@@ -402,7 +402,7 @@ function AjudaIaPage() {
         sender: "ia",
         text: response.text,
         timestamp: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-        data: response.data,
+        ...(response.data ? { data: response.data } : {}),
       };
 
       setMessages((prev) => [...prev, iaMsg]);
