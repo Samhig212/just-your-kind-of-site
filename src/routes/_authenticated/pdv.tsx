@@ -40,6 +40,8 @@ import {
   Ban,
   FileText,
   CheckSquare,
+  Camera,
+  Flame,
 } from "lucide-react";
 import { ErpLayout } from "@/components/erp-layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -85,6 +87,8 @@ import {
 } from "@/services/api";
 import { PdvCustomerSelector } from "@/components/pdv-customer-selector";
 import { PdvClientReportModal } from "@/components/pdv-client-report-modal";
+import { PdvPhotoManagerModal } from "@/components/pdv-photo-manager-modal";
+import { PromotionsManagerModal } from "@/components/promotions-manager-modal";
 
 type Payment = "Dinheiro" | "Pix" | "Cartão de crédito" | "Cartão de débito";
 
@@ -211,6 +215,20 @@ function Pdv() {
   const [agendaModalOpen, setAgendaModalOpen] = useState(false);
   const [freightModalOpen, setFreightModalOpen] = useState(false);
   const [productsModalOpen, setProductsModalOpen] = useState(false);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [photoModalSelectedProductId, setPhotoModalSelectedProductId] = useState<string | null>(null);
+  const [promotionsModalOpen, setPromotionsModalOpen] = useState(false);
+  const [, setPhotosUpdateCounter] = useState(0);
+
+  useEffect(() => {
+    const handleSyncPhotos = () => setPhotosUpdateCounter((c) => c + 1);
+    window.addEventListener("adega-photos-updated", handleSyncPhotos);
+    window.addEventListener("storage", handleSyncPhotos);
+    return () => {
+      window.removeEventListener("adega-photos-updated", handleSyncPhotos);
+      window.removeEventListener("storage", handleSyncPhotos);
+    };
+  }, []);
 
   // Category horizontal drag/scroll state
   const catScrollRef = useRef<HTMLDivElement | null>(null);
@@ -477,6 +495,37 @@ function Pdv() {
         <div className="grid gap-4 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_390px] items-start">
           {/* Coluna Esquerda: Categorias e Grid de Produtos Menores */}
           <div className="flex flex-col min-w-0">
+            {/* Atalhos Rápidos do PDV: Ajustar Fotos e Promoções do Site */}
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-0.5">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setPhotoModalSelectedProductId(null);
+                    setPhotoModalOpen(true);
+                  }}
+                  className="h-8 rounded-xl border border-[#1e2330] bg-[#0c0e14] hover:border-[#facc15] hover:bg-[#161b26] text-white text-xs font-bold transition shadow-sm"
+                >
+                  <Camera className="h-3.5 w-3.5 mr-1.5 text-[#facc15]" />
+                  Ajustar Fotos de Produtos
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setPromotionsModalOpen(true)}
+                  className="h-8 rounded-xl border border-[#1e2330] bg-[#0c0e14] hover:border-rose-500 hover:bg-[#161b26] text-white text-xs font-bold transition shadow-sm"
+                >
+                  <Flame className="h-3.5 w-3.5 mr-1.5 text-rose-400" />
+                  Promoções do Site
+                </Button>
+              </div>
+
+              <span className="hidden sm:inline-block text-[11px] font-semibold text-[#94a3b8]">
+                {products.length} produtos cadastrados
+              </span>
+            </div>
+
             {/* Categorias com elemento arrastável e botões laterais */}
             <div className="rounded-2xl border border-[#1e2330] bg-[#0c0e14] p-2.5 shadow-sm space-y-2">
               <div className="relative flex items-center gap-1.5">
@@ -582,7 +631,7 @@ function Pdv() {
                     } ${q > 0 ? "border-[#facc15] ring-1 ring-[#facc15]/40" : ""}`}
                   >
                     {/* Badge de Estoque no Topo Esquerdo */}
-                    <div className="absolute top-3.5 left-3.5 z-10">
+                    <div className="absolute top-2.5 left-2.5 z-10">
                       <span
                         className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
                           isOutOfStock
@@ -594,8 +643,22 @@ function Pdv() {
                       </span>
                     </div>
 
+                    {/* Botão de Ajustar Foto Direto no Card do Produto */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPhotoModalSelectedProductId(p.id);
+                        setPhotoModalOpen(true);
+                      }}
+                      className="absolute top-2.5 right-2.5 z-10 h-6 w-6 rounded-lg bg-black/80 border border-white/15 text-[#94a3b8] hover:text-[#facc15] hover:border-[#facc15] flex items-center justify-center opacity-70 group-hover:opacity-100 transition shadow-sm"
+                      title={`Ajustar foto de ${p.name}`}
+                    >
+                      <Camera className="h-3 w-3" />
+                    </button>
+
                     {q > 0 && (
-                      <div className="absolute top-3.5 right-3.5 z-10">
+                      <div className="absolute bottom-16 right-2.5 z-10">
                         <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#facc15] px-1 text-[10px] font-black text-[#090b10] shadow-sm">
                           {q}x
                         </span>
@@ -1129,6 +1192,25 @@ function Pdv() {
         open={reportModalOpen}
         onClose={() => setReportModalOpen(false)}
         cliente={reportClient || selectedCustomer}
+      />
+
+      {/* ============================================================ */}
+      {/* MODAL 6: AJUSTAR FOTOS DOS PRODUTOS (PDV & VITRINE)          */}
+      {/* ============================================================ */}
+      <PdvPhotoManagerModal
+        open={photoModalOpen}
+        onOpenChange={setPhotoModalOpen}
+        products={products}
+        initialSelectedProductId={photoModalSelectedProductId}
+      />
+
+      {/* ============================================================ */}
+      {/* MODAL 7: GERENCIAR PROMOÇÕES DA VITRINE PRINCIPAL             */}
+      {/* ============================================================ */}
+      <PromotionsManagerModal
+        open={promotionsModalOpen}
+        onOpenChange={setPromotionsModalOpen}
+        products={products}
       />
     </ErpLayout>
   );

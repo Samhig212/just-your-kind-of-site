@@ -69,6 +69,8 @@ import { AuthGateModal } from "@/components/auth-gate-modal";
 import { AccountModal } from "@/components/account-modal";
 import { FloatingSocialButtons } from "@/components/floating-social-buttons";
 import { BentoGrid } from "@/components/bento-grid";
+import { PromotionsManagerModal } from "@/components/promotions-manager-modal";
+import { getSitePromotions } from "@/lib/promotions";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
@@ -428,14 +430,76 @@ function Index() {
       (!q || `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(q)),
   );
 
-  // Produtos destacados para a seção de OFERTAS ESPECIAIS (Whiskys, Caixas e Destaques)
+  const [promosConfig, setPromosConfig] = useState(() => getSitePromotions());
+  const [promotionsModalOpen, setPromotionsModalOpen] = useState(false);
+
+  useEffect(() => {
+    const handlePromosUpdate = () => {
+      setPromosConfig(getSitePromotions());
+    };
+    window.addEventListener("adega-promos-updated", handlePromosUpdate);
+    window.addEventListener("adega-photos-updated", handlePromosUpdate);
+    window.addEventListener("storage", handlePromosUpdate);
+    return () => {
+      window.removeEventListener("adega-promos-updated", handlePromosUpdate);
+      window.removeEventListener("adega-photos-updated", handlePromosUpdate);
+      window.removeEventListener("storage", handlePromosUpdate);
+    };
+  }, []);
+
+  // Produtos destacados para a seção de OFERTAS ESPECIAIS (Bebidas selecionadas com foto e preços promocionais)
   const promoProducts = useMemo(() => {
-    return products.slice(0, 4).map((p, idx) => ({
-      ...p,
-      originalPrice: p.price * (idx % 2 === 0 ? 1.15 : 1.12),
-      discountBadge: idx === 0 ? "🔥 MAIS VENDIDO" : idx === 1 ? "⚡ OFERTA LIMITADA" : "DESCONTO ESPECIAL",
-    }));
-  }, [products]);
+    const result: Array<(typeof products)[number] & { discountBadge: string; originalPrice: number }> = [];
+
+    // Filtra para garantir que apenas bebidas com fotos elegantes apareçam nas ofertas principais (não doces/balas por padrão)
+    const validDrinkProducts = products.filter((p) => {
+      const lower = (p.name || "").toLowerCase();
+      return !lower.includes("bala") && !lower.includes("guloseima");
+    });
+
+    promosConfig.forEach((cfg, idx) => {
+      // 1. Tenta achar pelo productId
+      let found = products.find((p) => p.id === cfg.productId);
+
+      // 2. Fallback inteligente por nome ou categoria caso o ID seja novo
+      if (!found) {
+        if (idx === 0) {
+          found = products.find((p) => p.name.toLowerCase().includes("chivas")) ||
+                  products.find((p) => p.category.toLowerCase().includes("whisky"));
+        } else if (idx === 1) {
+          found = products.find((p) => p.name.toLowerCase().includes("skol")) ||
+                  products.find((p) => p.name.toLowerCase().includes("cerveja") || p.category.toLowerCase().includes("cerveja"));
+        } else if (idx === 2) {
+          found = products.find((p) => p.name.toLowerCase().includes("red label")) ||
+                  products.find((p) => p.name.toLowerCase().includes("itaipava") || p.name.toLowerCase().includes("heineken"));
+        } else {
+          found = products.find((p) => p.name.toLowerCase().includes("jack daniel")) ||
+                  products.find((p) => p.name.toLowerCase().includes("energetico") || p.name.toLowerCase().includes("red bull"));
+        }
+      }
+
+      // 3. Fallback para outro produto da loja que ainda não esteja no resultado
+      if (!found || result.some((r) => r.id === found!.id)) {
+        found = validDrinkProducts.find((p) => !result.some((r) => r.id === p.id));
+      }
+
+      if (found) {
+        const promoPrice = cfg.promoPrice && cfg.promoPrice > 0 ? cfg.promoPrice : found.price;
+        const originalPrice = cfg.originalPrice && cfg.originalPrice > promoPrice
+          ? cfg.originalPrice
+          : Number((promoPrice * 1.15).toFixed(2));
+
+        result.push({
+          ...found,
+          price: promoPrice,
+          originalPrice,
+          discountBadge: cfg.badge || (idx === 0 ? "🔥 MAIS VENDIDO" : idx === 1 ? "⚡ OFERTA LIMITADA" : "DESCONTO ESPECIAL"),
+        });
+      }
+    });
+
+    return result;
+  }, [products, promosConfig]);
 
   const items = useMemo(
     () => products.filter((p) => cart[p.id]).map((p) => ({ ...p, qty: cart[p.id] ?? 0 })),
@@ -590,9 +654,6 @@ function Index() {
       <div className="leading-tight">
         <span className="block font-display text-sm sm:text-base font-extrabold tracking-tight text-white">
           WILLIAN <span className="text-[#facc15]">ADEGA ELÉTRICA</span>
-        </span>
-        <span className="hidden text-[10px] font-semibold tracking-wider text-[#94a3b8] sm:block">
-          SEDE DE QUÊ? A GENTE RESOLVE.
         </span>
       </div>
     </Link>
@@ -848,37 +909,40 @@ function Index() {
             </div>
           </div>
 
-          {/* Coluna Visual: Garrafas em Destaque & Fachada Profissional */}
+          {/* Coluna Visual: Fachada no Modelo Original com Glow Elétrico e Card de Status */}
           <div className="relative mx-auto w-full max-w-lg lg:col-span-5">
-            <div className="relative aspect-square w-full rounded-3xl overflow-hidden border border-white/15 bg-gradient-to-b from-[#181d2a] to-[#0a0d14] p-3 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
-              <img
-                src={fachada.url}
-                alt="Willian Adega Elétrica - Marsilac"
-                loading="eager"
-                className="h-full w-full rounded-2xl object-cover transition-transform duration-700 hover:scale-105"
-              />
-              <div className="absolute inset-0 rounded-2xl bg-gradient-to-t from-[#07090e] via-transparent to-transparent opacity-60" />
+            <div className="relative">
+              <div className="absolute -inset-4 rounded-[2.5rem] bg-electric opacity-25 blur-3xl" />
+              <div className="relative aspect-square w-full rounded-3xl overflow-hidden border border-white/15 shadow-glow">
+                <img
+                  src={fachada.url}
+                  alt="Willian Adega Elétrica - Marsilac"
+                  loading="eager"
+                  className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07090e]/80 via-transparent to-transparent opacity-60" />
 
-              {/* Card Flutuante de Status */}
-              <div className="absolute bottom-6 left-6 right-6 rounded-2xl border border-white/15 bg-[#0b0e17]/90 p-4 shadow-2xl backdrop-blur-xl">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#facc15] text-[#090b10] font-black">
-                      ⚡
-                    </span>
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-wider text-[#facc15]">
-                        Adega Online
-                      </p>
-                      <p className="text-sm font-extrabold text-white">
-                        Prontos para Enviar
-                      </p>
+                {/* Card Flutuante de Status */}
+                <div className="absolute bottom-5 left-5 right-5 rounded-2xl border border-white/15 bg-[#0b0e17]/90 p-4 shadow-2xl backdrop-blur-xl">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#facc15] text-[#090b10] font-black">
+                        ⚡
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#facc15]">
+                          Adega Online
+                        </p>
+                        <p className="text-sm font-extrabold text-white">
+                          Prontos para Enviar
+                        </p>
+                      </div>
                     </div>
+                    <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-black text-emerald-400">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                      ABERTO
+                    </span>
                   </div>
-                  <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-black text-emerald-400">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                    ABERTO
-                  </span>
                 </div>
               </div>
             </div>
@@ -950,9 +1014,20 @@ function Index() {
         <div className="mx-auto max-w-7xl">
           <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/40 bg-rose-500/10 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-rose-400">
-                <Flame className="h-4 w-4 text-rose-500" />
-                Preços Imbatíveis
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/40 bg-rose-500/10 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-rose-400">
+                  <Flame className="h-4 w-4 text-rose-500" />
+                  Preços Imbatíveis
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPromotionsModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1 text-xs font-bold text-[#94a3b8] hover:text-[#facc15] transition"
+                  title="Alterar produtos em destaque nesta seção de ofertas"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#facc15]" />
+                  Alterar Ofertas
+                </button>
               </div>
               <h2 className="mt-3 font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">
                 🔥 OFERTAS QUE NÃO DÃO PRA PERDER
@@ -1549,6 +1624,11 @@ function Index() {
         open={accountModalOpen}
         onClose={() => setAccountModalOpen(false)}
         onSignOut={handleSignOut}
+      />
+      <PromotionsManagerModal
+        open={promotionsModalOpen}
+        onOpenChange={setPromotionsModalOpen}
+        products={products}
       />
       <FloatingSocialButtons />
     </div>

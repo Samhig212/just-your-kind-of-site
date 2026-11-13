@@ -14,6 +14,8 @@ import {
   Tag,
   DollarSign,
   Boxes,
+  Camera,
+  Flame,
 } from "lucide-react";
 import { ErpLayout } from "@/components/erp-layout";
 import { getProdutos } from "@/services/api";
@@ -21,6 +23,8 @@ import { listAllProducts, saveProduct, deleteProduct } from "@/lib/pdv.functions
 import { useServerFn } from "@tanstack/react-start";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { PdvPhotoManagerModal } from "@/components/pdv-photo-manager-modal";
+import { PromotionsManagerModal } from "@/components/promotions-manager-modal";
 
 export const Route = createFileRoute("/_authenticated/produtos")({
   head: () => ({
@@ -38,6 +42,8 @@ function ProdutosPage() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Todas");
   const [modalOpen, setModalOpen] = useState(false);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [promotionsModalOpen, setPromotionsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
 
   // Form states
@@ -165,14 +171,32 @@ function ProdutosPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={openNewModal}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#facc15] hover:bg-amber-300 px-4 py-2 text-xs font-black text-[#090b10] shadow-[0_4px_16px_rgba(250,204,21,0.25)] transition"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Novo Produto</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPhotoModalOpen(true)}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-[#1e2330] bg-[#111622] hover:border-[#facc15] px-3 py-2 text-xs font-bold text-white transition shadow-sm"
+            >
+              <Camera className="h-3.5 w-3.5 text-[#facc15]" />
+              <span>Ajustar Fotos</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPromotionsModalOpen(true)}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-[#1e2330] bg-[#111622] hover:border-rose-500 px-3 py-2 text-xs font-bold text-white transition shadow-sm"
+            >
+              <Flame className="h-3.5 w-3.5 text-rose-400" />
+              <span>Promoções do Site</span>
+            </button>
+            <button
+              type="button"
+              onClick={openNewModal}
+              className="flex items-center justify-center gap-2 rounded-xl bg-[#facc15] hover:bg-amber-300 px-4 py-2 text-xs font-black text-[#090b10] shadow-[0_4px_16px_rgba(250,204,21,0.25)] transition"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Novo Produto</span>
+            </button>
+          </div>
         </div>
 
         {/* Filtros e Busca */}
@@ -404,6 +428,34 @@ function ProdutosPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal de Ajustar Fotos */}
+      <PdvPhotoManagerModal
+        open={photoModalOpen}
+        onOpenChange={setPhotoModalOpen}
+        products={products.map((p) => ({
+          id: String(p.id),
+          name: p.name,
+          category: p.category,
+          price: p.price,
+          image_url: p.image_url,
+          description: p.description,
+        }))}
+      />
+
+      {/* Modal de Promoções do Site */}
+      <PromotionsManagerModal
+        open={promotionsModalOpen}
+        onOpenChange={setPromotionsModalOpen}
+        products={products.map((p) => ({
+          id: String(p.id),
+          name: p.name,
+          category: p.category,
+          price: p.price,
+          image_url: p.image_url,
+          description: p.description,
+        }))}
+      />
     </ErpLayout>
   );
 }
