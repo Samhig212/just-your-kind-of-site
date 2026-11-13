@@ -602,13 +602,14 @@ function Pdv() {
                       </div>
                     )}
 
-                    {/* Foto do Produto em Container Branco Arredondado */}
-                    <div className="relative h-24 sm:h-28 w-full rounded-xl overflow-hidden bg-white p-2 flex items-center justify-center shadow-inner">
+                    {/* Foto do Produto em Destaque Total (Preenchendo todo o campo, sem borda branca) */}
+                    <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-[#07090e] border border-white/5 flex items-center justify-center">
                       <ProductPhoto
                         url={p.image_url ?? null}
                         name={p.name}
                         description={p.description}
-                        className={`h-full w-full object-contain transition duration-300 group-hover:scale-105 ${
+                        objectFit="cover"
+                        className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${
                           isOutOfStock ? "grayscale" : ""
                         }`}
                       />
