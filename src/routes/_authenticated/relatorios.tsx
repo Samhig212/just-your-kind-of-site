@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/relatorios")({
+  ssr: false,
   head: () => ({
     meta: [{ title: "Relatórios Mensais (MySQL) — PDV Adega Elétrica" }],
   }),

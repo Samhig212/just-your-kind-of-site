@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/clientes")({
+  ssr: false,
   head: () => ({
     meta: [{ title: "Clientes & Fiado — PDV Adega Elétrica" }],
   }),

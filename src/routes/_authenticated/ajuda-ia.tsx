@@ -28,6 +28,7 @@ import { listSalesAgenda, listSalesReport, listTodaySales } from "@/lib/pdv.func
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/_authenticated/ajuda-ia")({
+  ssr: false,
   head: () => ({
     meta: [{ title: "Chat IA & Dúvidas — Adega Elétrica" }],
   }),
@@ -673,3 +674,4 @@ function AjudaIaPage() {
     </ErpLayout>
   );
 }
+

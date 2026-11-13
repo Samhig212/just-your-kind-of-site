@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/fechamento-caixa")({
+  ssr: false,
   head: () => ({
     meta: [{ title: "Fechamento de Caixa — PDV Adega Elétrica" }],
   }),

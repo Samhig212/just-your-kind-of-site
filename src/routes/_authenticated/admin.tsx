@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useState, useMemo, type FormEvent } from "react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Plus, Pencil, Trash2, Eye, EyeOff } from "lucide-react";
@@ -20,9 +20,21 @@ type Product = {
   image_url?: string | null;
 };
 
-const allProductsQ = queryOptions({ queryKey: ["allProducts"], queryFn: () => listAllProducts() });
+const allProductsQ = queryOptions({
+  queryKey: ["allProducts"],
+  queryFn: async () => {
+    try {
+      const prods = await listAllProducts();
+      return Array.isArray(prods) ? prods : [];
+    } catch (err) {
+      console.warn("Erro ao carregar produtos no painel admin:", err);
+      return [];
+    }
+  },
+});
 
 export const Route = createFileRoute("/_authenticated/admin")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Painel do proprietário — Willian Adega Elétrica" },
@@ -36,7 +48,6 @@ export const Route = createFileRoute("/_authenticated/admin")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(allProductsQ),
   component: Produtos,
 });
 
@@ -45,7 +56,8 @@ function Produtos() {
   const saveFn = useServerFn(saveProduct);
   const deleteFn = useServerFn(deleteProduct);
   const pricesFn = useServerFn(updatePrices);
-  const { data: products = [] } = useQuery(allProductsQ);
+  const { data: rawProducts = [] } = useQuery(allProductsQ);
+  const products = useMemo(() => (Array.isArray(rawProducts) ? rawProducts : []), [rawProducts]);
 
   const [editing, setEditing] = useState<Product | null>(null);
   const [formOpen, setFormOpen] = useState(false);

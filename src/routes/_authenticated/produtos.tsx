@@ -27,6 +27,7 @@ import { PdvPhotoManagerModal } from "@/components/pdv-photo-manager-modal";
 import { PromotionsManagerModal } from "@/components/promotions-manager-modal";
 
 export const Route = createFileRoute("/_authenticated/produtos")({
+  ssr: false,
   head: () => ({
     meta: [{ title: "Produtos & Preços — PDV Adega Elétrica" }],
   }),

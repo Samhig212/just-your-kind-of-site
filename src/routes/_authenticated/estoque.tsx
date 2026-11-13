@@ -20,6 +20,7 @@ import { listAllProducts, updateProductStock } from "@/lib/pdv.functions";
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/_authenticated/estoque")({
+  ssr: false,
   head: () => ({
     meta: [{ title: "Controle de Estoque — PDV Adega Elétrica" }],
   }),

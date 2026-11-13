@@ -48,6 +48,7 @@ import {
   Keyboard,
   Tag,
   Radio,
+  AlertCircle,
 } from "lucide-react";
 import { ErpLayout } from "@/components/erp-layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -180,7 +181,13 @@ const productsQ = queryOptions({
     } catch (err) {
       console.warn("API Flask offline ou iniciando. Usando catálogo de contingência:", err);
     }
-    return listProducts();
+    try {
+      const prods = await listProducts();
+      return Array.isArray(prods) ? prods : [];
+    } catch (err) {
+      console.warn("Erro ao buscar produtos Supabase:", err);
+      return [];
+    }
   },
   staleTime: 5000,
   refetchInterval: 10000,
@@ -188,18 +195,35 @@ const productsQ = queryOptions({
 
 const todaySalesQ = queryOptions({
   queryKey: ["todaySales"],
-  queryFn: () => listTodaySales(),
+  queryFn: async () => {
+    try {
+      const s = await listTodaySales();
+      return Array.isArray(s) ? s : [];
+    } catch (err) {
+      console.warn("Erro ao carregar vendas de hoje:", err);
+      return [];
+    }
+  },
   refetchInterval: 5000,
   staleTime: 0,
 });
 
 const shippingRatesQ = queryOptions({
   queryKey: ["shippingRates"],
-  queryFn: () => listShippingRates(),
+  queryFn: async () => {
+    try {
+      const rates = await listShippingRates();
+      return Array.isArray(rates) && rates.length > 0 ? rates : DEFAULT_SHIPPING_RATES;
+    } catch (err) {
+      console.warn("Erro ao carregar taxas de frete:", err);
+      return DEFAULT_SHIPPING_RATES;
+    }
+  },
   staleTime: 15000,
 });
 
 export const Route = createFileRoute("/_authenticated/pdv")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Caixa (PDV) — Willian Adega Elétrica" },
@@ -213,14 +237,41 @@ export const Route = createFileRoute("/_authenticated/pdv")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) =>
-    Promise.all([
-      context.queryClient.ensureQueryData(productsQ),
-      context.queryClient.ensureQueryData(todaySalesQ),
-      context.queryClient.ensureQueryData(shippingRatesQ),
-    ]),
   component: Pdv,
+  errorComponent: PdvRouteErrorComponent,
 });
+
+function PdvRouteErrorComponent({ error, reset }: { error: any; reset: () => void }) {
+  return (
+    <ErpLayout title="Caixa (PDV)">
+      <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
+        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/30">
+          <AlertCircle className="h-8 w-8" />
+        </div>
+        <h2 className="text-xl font-bold text-white mb-2">Instabilidade temporária no PDV</h2>
+        <p className="max-w-md text-sm text-muted-foreground mb-6">
+          O sistema de contingência evitou o encerramento do caixa. Clique abaixo para restabelecer os dados e continuar operando normalmente.
+        </p>
+        <div className="flex flex-wrap gap-3 justify-center">
+          <Button
+            onClick={() => reset()}
+            className="bg-primary text-black hover:bg-primary/90 font-bold px-6"
+          >
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Recarregar Dados do PDV
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => window.location.reload()}
+            className="border-white/10 text-white hover:bg-white/5"
+          >
+            Atualizar Página Completa
+          </Button>
+        </div>
+      </div>
+    </ErpLayout>
+  );
+}
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -243,9 +294,16 @@ function Pdv() {
   const navigate = useNavigate();
   const createSaleFn = useServerFn(createSale);
   const queryClient = useQueryClient();
-  const { data: products = [] } = useQuery(productsQ);
-  const { data: sales = [] } = useQuery(todaySalesQ);
-  const { data: shippingRates = DEFAULT_SHIPPING_RATES } = useQuery(shippingRatesQ);
+  const { data: rawProducts = [] } = useQuery(productsQ);
+  const { data: rawSales = [] } = useQuery(todaySalesQ);
+  const { data: rawShippingRates = DEFAULT_SHIPPING_RATES } = useQuery(shippingRatesQ);
+
+  const products = useMemo(() => (Array.isArray(rawProducts) ? rawProducts : []), [rawProducts]);
+  const sales = useMemo(() => (Array.isArray(rawSales) ? rawSales : []), [rawSales]);
+  const shippingRates = useMemo(
+    () => (Array.isArray(rawShippingRates) && rawShippingRates.length > 0 ? rawShippingRates : DEFAULT_SHIPPING_RATES),
+    [rawShippingRates],
+  );
 
   const [cat, setCat] = useState<string | "Todos">("Todos");
   const [customerName, setCustomerName] = useState("");
