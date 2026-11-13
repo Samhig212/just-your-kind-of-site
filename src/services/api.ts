@@ -3,6 +3,8 @@
  * com o Back-end Flask e Banco de Dados MySQL (InnoDB).
  */
 
+import { getProductPhoto } from "@/lib/product-photos";
+
 const getBaseUrl = (): string => {
   // Lê VITE_API_URL configurado no .env (padrão: http://localhost:5000)
   const metaEnv = import.meta.env as Record<string, string | undefined>;
@@ -161,7 +163,19 @@ export async function getProdutos(params?: { categoria?: string; busca?: string 
     query.set("busca", params.busca);
   }
   const qs = query.toString();
-  return request<ProdutoBackend[]>(`/api/produtos${qs ? `?${qs}` : ""}`);
+  const list = await request<ProdutoBackend[]>(`/api/produtos${qs ? `?${qs}` : ""}`);
+  return (list ?? []).map((p) => {
+    const photo = getProductPhoto({
+      name: p.nome || p.name,
+      description: p.descricao || p.description,
+      image_url: p.imagem_url || p.image_url,
+    });
+    return {
+      ...p,
+      image_url: photo || p.image_url || p.imagem_url || "",
+      imagem_url: photo || p.imagem_url || p.image_url || "",
+    };
+  });
 }
 
 /**

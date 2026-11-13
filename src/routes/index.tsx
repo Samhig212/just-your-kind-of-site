@@ -980,6 +980,7 @@ function Index() {
                     <ProductPhoto
                       url={p.image_url}
                       name={p.name}
+                      description={p.description}
                       className="aspect-square h-44 w-auto object-contain transition-transform duration-500 group-hover:scale-110"
                     />
                   </div>
@@ -1169,6 +1170,7 @@ function Index() {
                       <ProductPhoto
                         url={p.image_url}
                         name={p.name}
+                        description={p.description}
                         className={`aspect-square h-36 w-auto object-contain transition-transform duration-500 group-hover:scale-105 ${
                           isOutOfStock ? "grayscale" : ""
                         }`}
@@ -1403,7 +1405,7 @@ function Index() {
                   key={i.id}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#141824] p-3"
                 >
-                  <ProductPhoto url={i.image_url} name={i.name} className="h-12 w-12 rounded-xl object-contain bg-white p-1" />
+                  <ProductPhoto url={i.image_url} name={i.name} description={i.description} className="h-12 w-12 rounded-xl object-contain bg-white p-1" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold truncate text-white">{i.name}</p>
                     <p className="text-[11px] font-extrabold text-[#facc15]">
@@ -1443,7 +1445,7 @@ function Index() {
                         key={p.id}
                         className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#141824]/80 p-2"
                       >
-                        <ProductPhoto url={p.image_url} name={p.name} className="h-10 w-10 rounded-lg bg-white p-0.5 object-contain" />
+                        <ProductPhoto url={p.image_url} name={p.name} description={p.description} className="h-10 w-10 rounded-lg bg-white p-0.5 object-contain" />
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-bold truncate text-white">{p.name}</p>
                           <p className="text-[11px] font-black text-[#facc15]">{brl(p.price)}</p>

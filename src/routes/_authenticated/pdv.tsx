@@ -607,6 +607,7 @@ function Pdv() {
                       <ProductPhoto
                         url={p.image_url ?? null}
                         name={p.name}
+                        description={p.description}
                         className={`h-full w-full object-contain transition duration-300 group-hover:scale-105 ${
                           isOutOfStock ? "grayscale" : ""
                         }`}
