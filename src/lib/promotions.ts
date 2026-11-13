@@ -61,3 +61,4 @@ export function saveSitePromotions(promos: SitePromotionConfig[]): void {
     console.error("Erro ao salvar promoções da vitrine:", err);
   }
 }
+
