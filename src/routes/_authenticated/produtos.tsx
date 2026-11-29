@@ -16,10 +16,18 @@ import {
   Boxes,
   Camera,
   Flame,
+  Sparkles,
+  X,
+  Check,
 } from "lucide-react";
 import { ErpLayout } from "@/components/erp-layout";
-import { getProdutos } from "@/services/api";
+import { getProdutos, upsertProdutoBackend, saveProdutoSugestoes } from "@/services/api";
 import { listAllProducts, saveProduct, deleteProduct } from "@/lib/pdv.functions";
+import {
+  getAllProductSuggestionsMap,
+  getProductSuggestionIds,
+  setProductSuggestionIds,
+} from "@/lib/product-suggestions";
 import { useServerFn } from "@tanstack/react-start";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -54,6 +62,9 @@ function ProdutosPage() {
   const [formCost, setFormCost] = useState("");
   const [formStock, setFormStock] = useState("");
   const [formBarcode, setFormBarcode] = useState("");
+  const [formSuggestions, setFormSuggestions] = useState<string[]>([]);
+  const [suggestionSearch, setSuggestionSearch] = useState("");
+  const [suggestionsMap, setSuggestionsMap] = useState(() => getAllProductSuggestionsMap());
 
   const { data: rawProducts = [], isLoading } = useQuery({
     queryKey: ["produtos-erp"],
@@ -102,6 +113,8 @@ function ProdutosPage() {
     setFormCost("");
     setFormStock("0");
     setFormBarcode("");
+    setFormSuggestions([]);
+    setSuggestionSearch("");
     setModalOpen(true);
   };
 
@@ -113,28 +126,111 @@ function ProdutosPage() {
     setFormCost(String(p.custo_compra || ""));
     setFormStock(String(p.stock_quantity ?? p.estoque_atual ?? 0));
     setFormBarcode(p.codigo_barras || "");
+    setFormSuggestions(getProductSuggestionIds(String(p.id), p.sugestoes_ids));
+    setSuggestionSearch("");
     setModalOpen(true);
   };
+
+  const toggleSuggestionId = (id: string) => {
+    setFormSuggestions((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const suggestionCandidates = useMemo(() => {
+    const currentId = editingProduct ? String(editingProduct.id) : null;
+    const term = suggestionSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return products
+      .filter((p: any) => {
+        if (currentId && String(p.id) === currentId) return false;
+        if (!term) return true;
+        const text = `${p.name || p.nome || ""} ${p.category || p.categoria || ""}`
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "");
+        return text.includes(term);
+      })
+      .sort((a: any, b: any) => {
+        const aSel = formSuggestions.includes(String(a.id)) ? 0 : 1;
+        const bSel = formSuggestions.includes(String(b.id)) ? 0 : 1;
+        if (aSel !== bSel) return aSel - bSel;
+        const aStock = Number(a.stock_quantity ?? a.estoque_atual ?? 0) > 0 ? 0 : 1;
+        const bStock = Number(b.stock_quantity ?? b.estoque_atual ?? 0) > 0 ? 0 : 1;
+        return aStock - bStock;
+      });
+  }, [products, editingProduct, suggestionSearch, formSuggestions]);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!formName.trim()) throw new Error("Nome é obrigatório");
       const priceNum = parseFloat(formPrice.replace(",", "."));
       if (isNaN(priceNum) || priceNum <= 0) throw new Error("Preço de venda inválido");
+      const stockNum = parseInt(formStock || "0", 10);
+      const costNum = formCost.trim() ? parseFloat(formCost.replace(",", ".")) : null;
 
-      await saveFn({
-        data: {
-          id: editingProduct?.id ? String(editingProduct.id) : undefined,
-          name: formName.trim(),
-          description: "",
-          price: priceNum,
-          category: formCategory,
-          active: true,
-        },
-      });
+      const numericSuggestions = formSuggestions
+        .map((id) => Number(id))
+        .filter((n) => Number.isInteger(n) && n > 0);
+
+      let savedBackendId: number | null = null;
+      const isEditingNumeric = editingProduct && /^\d+$/.test(String(editingProduct.id));
+
+      // 1. Tenta salvar no MySQL (API Flask) com as sugestões vinculadas
+      try {
+        const backendPayload: Parameters<typeof upsertProdutoBackend>[0] = {
+          nome: formName.trim(),
+          categoria: formCategory.trim() || "Geral",
+          preco_venda: priceNum,
+          custo_compra: costNum !== null && !isNaN(costNum) ? costNum : null,
+          estoque_atual: isNaN(stockNum) ? 0 : Math.max(0, stockNum),
+          codigo_barras: formBarcode.trim() || null,
+          ativo: true,
+          sugestoes_ids: numericSuggestions,
+        };
+        if (isEditingNumeric) {
+          backendPayload.id = Number(editingProduct.id);
+        }
+        const res = await upsertProdutoBackend(backendPayload);
+        savedBackendId = res.produto.id;
+        if (isEditingNumeric) {
+          await saveProdutoSugestoes(savedBackendId, numericSuggestions).catch(() => null);
+        }
+      } catch (backendErr) {
+        console.warn("API Flask offline ao salvar produto; continuando com Supabase/local:", backendErr);
+      }
+
+      // 2. Tenta salvar no Supabase se for UUID ou novo produto sem backend
+      const isEditingUuid =
+        editingProduct?.id &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(editingProduct.id));
+
+      if (!savedBackendId || isEditingUuid) {
+        try {
+          await saveFn({
+            data: {
+              id: isEditingUuid ? String(editingProduct.id) : undefined,
+              name: formName.trim(),
+              description: "",
+              price: priceNum,
+              category: formCategory.trim() || "Geral",
+              active: true,
+              stockQuantity: isNaN(stockNum) ? undefined : Math.max(0, stockNum),
+            },
+          });
+        } catch (supaErr) {
+          if (!savedBackendId) throw supaErr;
+        }
+      }
+
+      // 3. Persiste vínculo de sugestões no armazenamento compartilhado para sincronia imediata
+      const targetId = savedBackendId ? String(savedBackendId) : editingProduct?.id ? String(editingProduct.id) : null;
+      if (targetId) {
+        setProductSuggestionIds(targetId, formSuggestions);
+        setSuggestionsMap(getAllProductSuggestionsMap());
+      }
     },
     onSuccess: () => {
-      toast.success(editingProduct ? "Produto atualizado com sucesso!" : "Produto cadastrado com sucesso!");
+      toast.success(editingProduct ? "Produto e sugestões atualizados!" : "Produto cadastrado com sucesso!");
       setModalOpen(false);
       queryClient.invalidateQueries({ queryKey: ["produtos-erp"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -264,12 +360,23 @@ function ProdutosPage() {
                     const price = Number(p.price || p.preco_venda || 0);
                     const stock = Number(p.stock_quantity ?? p.estoque_atual ?? 0);
                     const active = p.active ?? p.ativo ?? true;
+                    const linkedIds = suggestionsMap[String(p.id)] ?? (Array.isArray(p.sugestoes_ids) ? p.sugestoes_ids.map(String) : []);
 
                     return (
                       <tr key={p.id} className="hover:bg-[#121622] transition">
-                        <td className="px-4 py-3 font-bold text-white flex items-center gap-2">
-                          <Package className="h-4 w-4 text-[#facc15]" />
-                          <span className="truncate max-w-[220px]">{p.name || p.nome}</span>
+                        <td className="px-4 py-3 font-bold text-white">
+                          <div className="flex items-center gap-2">
+                            <Package className="h-4 w-4 text-[#facc15] shrink-0" />
+                            <div className="min-w-0">
+                              <span className="block truncate max-w-[220px]">{p.name || p.nome}</span>
+                              {linkedIds.length > 0 && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300/90 mt-0.5">
+                                  <Sparkles className="h-2.5 w-2.5" />
+                                  {linkedIds.length} {linkedIds.length === 1 ? "sugestão vinculada" : "sugestões vinculadas"}
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <span className="rounded-md bg-[#181c28] px-2 py-0.5 text-[10px] font-bold text-[#94a3b8] uppercase">
@@ -330,7 +437,7 @@ function ProdutosPage() {
 
       {/* Modal de Cadastro / Edição */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-md rounded-2xl border-[#1e2330] bg-[#0c0e14] text-white">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border-[#1e2330] bg-[#0c0e14] text-white">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-black">
               <Package className="h-5 w-5 text-[#facc15]" />
@@ -380,10 +487,10 @@ function ProdutosPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <div>
                 <label className="block text-[11px] font-bold text-[#94a3b8] uppercase mb-1">
-                  Preço de Venda (R$) *
+                  Preço Venda (R$) *
                 </label>
                 <input
                   type="text"
@@ -396,7 +503,7 @@ function ProdutosPage() {
 
               <div>
                 <label className="block text-[11px] font-bold text-[#94a3b8] uppercase mb-1">
-                  Custo de Compra (R$)
+                  Custo (R$)
                 </label>
                 <input
                   type="text"
@@ -405,6 +512,133 @@ function ProdutosPage() {
                   placeholder="0,00"
                   className="h-9 w-full rounded-xl border border-[#1e2330] bg-[#07090e] px-3 text-xs text-white placeholder:text-[#64748b] focus:border-[#facc15] outline-none"
                 />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#94a3b8] uppercase mb-1">
+                  Estoque (un)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={formStock}
+                  onChange={(e) => setFormStock(e.target.value)}
+                  placeholder="0"
+                  className="h-9 w-full rounded-xl border border-[#1e2330] bg-[#07090e] px-3 text-xs text-white placeholder:text-[#64748b] focus:border-[#facc15] outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Seletor de Produtos Sugeridos (Cross-sell no PDV e Site) */}
+            <div className="pt-2 border-t border-[#1e2330] space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#facc15] uppercase">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Produtos Sugeridos (Combina com este item)
+                </label>
+                <span className="text-[10px] text-[#94a3b8]">
+                  {formSuggestions.length} selecionado(s)
+                </span>
+              </div>
+              <p className="text-[11px] text-[#94a3b8]">
+                Escolha itens que aparecem como sugestão no PDV e no carrinho quando o cliente escolher este produto (ex: Cerveja → Salgadinho, Gelo).
+              </p>
+
+              {/* Chips dos selecionados */}
+              {formSuggestions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {formSuggestions.map((sid) => {
+                    const prod: any = products.find((item: any) => String(item.id) === sid);
+                    if (!prod) return null;
+                    return (
+                      <span
+                        key={sid}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#facc15]/40 bg-[#facc15]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#facc15]"
+                      >
+                        <span className="truncate max-w-[140px]">{prod.name || prod.nome}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleSuggestionId(sid)}
+                          className="hover:text-white"
+                          aria-label="Remover sugestão"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Busca instantânea de sugestões */}
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#64748b]" />
+                <input
+                  type="text"
+                  value={suggestionSearch}
+                  onChange={(e) => setSuggestionSearch(e.target.value)}
+                  placeholder="Filtrar produtos para sugerir (ex: salgadinho, gelo, energético)..."
+                  className="h-8 w-full rounded-xl border border-[#1e2330] bg-[#07090e] pl-8 pr-7 text-[11px] text-white placeholder:text-[#64748b] focus:border-[#facc15] outline-none"
+                />
+                {suggestionSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setSuggestionSearch("")}
+                    className="absolute right-2.5 top-2 text-[#64748b] hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Lista selecionável */}
+              <div className="max-h-40 overflow-y-auto rounded-xl border border-[#1e2330] bg-[#07090e] divide-y divide-[#141824]">
+                {suggestionCandidates.length === 0 ? (
+                  <p className="p-3 text-center text-[11px] text-[#64748b]">
+                    Nenhum produto encontrado.
+                  </p>
+                ) : (
+                  suggestionCandidates.slice(0, 40).map((cand: any) => {
+                    const cid = String(cand.id);
+                    const selected = formSuggestions.includes(cid);
+                    const candStock = Number(cand.stock_quantity ?? cand.estoque_atual ?? 0);
+                    return (
+                      <button
+                        key={cid}
+                        type="button"
+                        onClick={() => toggleSuggestionId(cid)}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-[11px] transition ${
+                          selected
+                            ? "bg-[#facc15]/10 text-white"
+                            : "text-[#cbd5e1] hover:bg-[#121622]"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${
+                              selected
+                                ? "border-[#facc15] bg-[#facc15] text-[#090b10]"
+                                : "border-[#334155] bg-transparent"
+                            }`}
+                          >
+                            {selected && <Check className="h-3 w-3 stroke-[3]" />}
+                          </span>
+                          <div className="min-w-0">
+                            <span className="block truncate font-bold">
+                              {cand.name || cand.nome}
+                            </span>
+                            <span className="text-[10px] text-[#64748b]">
+                              {cand.category || cand.categoria || "Geral"} · Estoque: {candStock} un
+                            </span>
+                          </div>
+                        </div>
+                        <span className="shrink-0 font-bold text-[#facc15]">
+                          {brl(Number(cand.price || cand.preco_venda || 0))}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
               </div>
             </div>
           </div>

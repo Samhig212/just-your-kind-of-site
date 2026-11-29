@@ -43,13 +43,12 @@ import {
   Camera,
   Flame,
   Barcode,
-  Volume2,
-  VolumeX,
   Keyboard,
   Tag,
   Radio,
   AlertCircle,
   Receipt,
+  MessageCircle,
 } from "lucide-react";
 import { ErpLayout } from "@/components/erp-layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -97,6 +96,8 @@ import { PdvCustomerSelector } from "@/components/pdv-customer-selector";
 import { PdvClientReportModal } from "@/components/pdv-client-report-modal";
 import { PdvPhotoManagerModal } from "@/components/pdv-photo-manager-modal";
 import { PromotionsManagerModal } from "@/components/promotions-manager-modal";
+import { resolveProductSuggestions } from "@/lib/store-rules";
+import { getAllProductSuggestionsMap } from "@/lib/product-suggestions";
 
 type Payment = "Dinheiro" | "Pix" | "Cartão de crédito" | "Cartão de débito";
 
@@ -106,22 +107,6 @@ const payments: { name: Payment; icon: typeof Banknote }[] = [
   { name: "Cartão de crédito", icon: CreditCard },
   { name: "Cartão de débito", icon: CreditCard },
 ];
-
-function speakBalcaoText(text: string, enabled = true) {
-  if (!enabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const clean = text
-      .replace(/[*_#`]/g, "")
-      .replace(/R\$\s*([\d,.]+)/g, "$1 reais");
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.lang = "pt-BR";
-    utterance.rate = 1.1;
-    window.speechSynthesis.speak(utterance);
-  } catch (err) {
-    console.warn("Erro no sintetizador de voz do PDV:", err);
-  }
-}
 
 function playScannerBeepSound(success = true) {
   if (typeof window === "undefined") return;
@@ -334,8 +319,8 @@ function Pdv() {
   // Estados do Terminal de Balcão e Bipador
   const [scannerInput, setScannerInput] = useState("");
   const [scannerQty, setScannerQty] = useState(1);
-  const [speechEnabled, setSpeechEnabled] = useState(true);
   const [priceCheckMode, setPriceCheckMode] = useState(false);
+  const [suggestionsMap, setSuggestionsMap] = useState(() => getAllProductSuggestionsMap());
   const [lastScannedProduct, setLastScannedProduct] = useState<{
     id: string;
     name: string;
@@ -354,11 +339,16 @@ function Pdv() {
 
   useEffect(() => {
     const handleSyncPhotos = () => setPhotosUpdateCounter((c) => c + 1);
+    const handleSyncSuggestions = () => setSuggestionsMap(getAllProductSuggestionsMap());
     window.addEventListener("adega-photos-updated", handleSyncPhotos);
+    window.addEventListener("adega-suggestions-updated", handleSyncSuggestions);
     window.addEventListener("storage", handleSyncPhotos);
+    window.addEventListener("storage", handleSyncSuggestions);
     return () => {
       window.removeEventListener("adega-photos-updated", handleSyncPhotos);
+      window.removeEventListener("adega-suggestions-updated", handleSyncSuggestions);
       window.removeEventListener("storage", handleSyncPhotos);
+      window.removeEventListener("storage", handleSyncSuggestions);
     };
   }, []);
 
@@ -478,57 +468,61 @@ function Pdv() {
     setTimeout(() => scannerInputRef.current?.focus(), 50);
   };
 
-  const handleScanOrSubmit = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  // Busca instantânea a partir da 1ª letra no PDV
+  const parsedSearchInput = useMemo(() => {
     const raw = scannerInput.trim();
-    if (!raw) return;
-
-    let targetQty = scannerQty > 0 ? scannerQty : 1;
-    let queryToken = raw;
-
+    if (!raw) return { qty: scannerQty > 0 ? scannerQty : 1, token: "" };
     if (raw.includes("*")) {
       const parts = raw.split("*");
       const multiplier = parseInt(parts[0] ?? "1", 10);
-      if (!isNaN(multiplier) && multiplier > 0 && parts[1]) {
-        targetQty = multiplier;
-        queryToken = parts[1].trim();
+      if (!isNaN(multiplier) && multiplier > 0) {
+        return { qty: multiplier, token: (parts[1] ?? "").trim() };
       }
     }
+    return { qty: scannerQty > 0 ? scannerQty : 1, token: raw };
+  }, [scannerInput, scannerQty]);
 
-    const tokenNorm = queryToken.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const instantSearchResults = useMemo(() => {
+    const token = parsedSearchInput.token;
+    if (!token) return [];
+    const tokenNorm = token.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-    // 1. Procura por código de barras exato
-    let matched = products.find((p: any) => p.codigo_barras && p.codigo_barras.trim() === queryToken);
-
-    // 2. Procura por ID numérico ou string exata
-    if (!matched) {
-      matched = products.find((p) => String(p.id).trim() === queryToken);
-    }
-
-    // 3. Procura por nome normalizado exato
-    if (!matched) {
-      matched = products.find((p) =>
-        p.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") === tokenNorm
+    const matched = products.filter((p: any) => {
+      const nameNorm = (p.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const catNorm = (p.category || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const barcode = String(p.codigo_barras || "").trim();
+      const idStr = String(p.id).trim();
+      return (
+        nameNorm.includes(tokenNorm) ||
+        catNorm.includes(tokenNorm) ||
+        barcode.includes(token) ||
+        idStr === token
       );
-    }
+    });
 
-    // 4. Procura por nome que contenha a palavra-chave
-    if (!matched) {
-      matched = products.find((p) =>
-        p.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(tokenNorm)
-      );
-    }
+    matched.sort((a: any, b: any) => {
+      const aName = (a.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const bName = (b.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const aStarts = aName.startsWith(tokenNorm) ? 0 : 1;
+      const bStarts = bName.startsWith(tokenNorm) ? 0 : 1;
+      if (aStarts !== bStarts) return aStarts - bStarts;
+      const aStock = (a.stock_quantity ?? 100) > 0 ? 0 : 1;
+      const bStock = (b.stock_quantity ?? 100) > 0 ? 0 : 1;
+      if (aStock !== bStock) return aStock - bStock;
+      return aName.localeCompare(bName);
+    });
 
-    if (!matched) {
-      playScannerBeepSound(false);
-      speakBalcaoText("Produto não encontrado", speechEnabled);
-      toast.error(`Produto ou código "${queryToken}" não encontrado no sistema.`);
-      setScannerInput("");
-      setTimeout(() => scannerInputRef.current?.focus(), 50);
-      return;
-    }
+    return matched.slice(0, 8);
+  }, [products, parsedSearchInput.token]);
 
-    // Se estiver em modo consulta de preço:
+  // Sugestões vinculadas aos itens da comanda atual (prioriza estoque disponível)
+  const pdvSuggestions = useMemo(
+    () => resolveProductSuggestions(products as any[], cart, suggestionsMap, 6),
+    [products, cart, suggestionsMap],
+  );
+
+  const selectInstantProduct = (matched: any, customQty?: number) => {
+    const targetQty = customQty ?? parsedSearchInput.qty;
     if (priceCheckMode) {
       playScannerBeepSound(true);
       setLastScannedProduct({
@@ -540,14 +534,20 @@ function Pdv() {
         image_url: matched.image_url,
         description: matched.description,
       });
-      speakBalcaoText(`${matched.name} custa ${brl(matched.price)}`, speechEnabled);
       toast.info(`[Consulta] ${matched.name}: ${brl(matched.price)}`);
       setScannerInput("");
       setTimeout(() => scannerInputRef.current?.focus(), 50);
       return;
     }
 
-    // Modo normal: Adiciona ao balcão
+    const stock = matched.stock_quantity ?? 100;
+    const currentQty = cart[matched.id] ?? 0;
+    if (stock <= 0 || currentQty + targetQty > stock) {
+      playScannerBeepSound(false);
+      toast.error(`Estoque insuficiente para "${matched.name}" (disponível: ${stock} un).`);
+      return;
+    }
+
     playScannerBeepSound(true);
     change(matched.id, targetQty);
 
@@ -563,10 +563,7 @@ function Pdv() {
       description: matched.description,
     });
 
-    const speechText = `${matched.name}, ${brl(matched.price)}. Total da comanda: ${brl(projectedSubtotal)}`;
-    speakBalcaoText(speechText, speechEnabled);
-
-    toast.success(`${targetQty}x "${matched.name}" bipado no balcão!`, {
+    toast.success(`${targetQty}x "${matched.name}" adicionado à comanda!`, {
       description: `Valor: ${brl(matched.price * targetQty)} | Total da comanda: ${brl(projectedSubtotal)}`,
     });
 
@@ -575,13 +572,64 @@ function Pdv() {
     setTimeout(() => scannerInputRef.current?.focus(), 50);
   };
 
-  const handleAnnounceTotal = () => {
-    if (items.length === 0) {
-      speakBalcaoText("Nenhum produto na comanda", speechEnabled);
+  const handleScanOrSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const queryToken = parsedSearchInput.token;
+    const targetQty = parsedSearchInput.qty;
+    if (!queryToken) return;
+
+    const tokenNorm = queryToken.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+    // 1. Procura por código de barras exato
+    let matched = products.find((p: any) => p.codigo_barras && p.codigo_barras.trim() === queryToken);
+
+    // 2. Procura por ID numérico ou string exata
+    if (!matched) {
+      matched = products.find((p) => String(p.id).trim() === queryToken);
+    }
+
+    // 3. Procura por nome normalizado exato
+    if (!matched) {
+      matched = products.find(
+        (p) => p.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") === tokenNorm,
+      );
+    }
+
+    // 4. Se houver exatamente 1 resultado na busca instantânea, adiciona imediatamente com Enter
+    if (!matched && instantSearchResults.length === 1) {
+      matched = instantSearchResults[0];
+    }
+
+    // 5. Fallback para primeiro item da busca instantânea
+    if (!matched && instantSearchResults.length > 0) {
+      matched = instantSearchResults[0];
+    }
+
+    if (!matched) {
+      playScannerBeepSound(false);
+      toast.error(`Produto ou código "${queryToken}" não encontrado no sistema.`);
+      setScannerInput("");
+      setTimeout(() => scannerInputRef.current?.focus(), 50);
       return;
     }
-    speakBalcaoText(`O total ficou em ${brl(total)}`, true);
-    toast.info(`Anunciado para o cliente: Total ${brl(total)}`);
+
+    selectInstantProduct(matched, targetQty);
+  };
+
+  const renderHighlightedMatch = (text: string, query: string) => {
+    const q = query.trim();
+    if (!q) return text;
+    const idx = text.toLowerCase().indexOf(q.toLowerCase());
+    if (idx === -1) return text;
+    return (
+      <>
+        {text.slice(0, idx)}
+        <mark className="rounded bg-[#facc15]/30 px-0.5 text-[#facc15] font-black">
+          {text.slice(idx, idx + q.length)}
+        </mark>
+        {text.slice(idx + q.length)}
+      </>
+    );
   };
 
   useEffect(() => {
@@ -618,45 +666,47 @@ function Pdv() {
     const itemsText = items
       .map(
         (i) =>
-          `• ${i.qty}x ${i.name}${i.description ? ` (${i.description})` : ""} - ${brl(
-            i.price * i.qty,
-          )}`,
+          `• ${i.qty}x ${i.name} = ${brl(i.price * i.qty)}`,
       )
       .join("\n");
-    const freightText = selectedFreight
-      ? `\n• 🛵 Taxa de Entrega (${selectedFreight.name}): ${brl(selectedFreight.price)}`
-      : "";
 
     const clientDisplay = selectedCustomer
       ? `${selectedCustomer.nome}${selectedCustomer.telefone ? ` (${selectedCustomer.telefone})` : ""}`
       : customerObservation.trim() || customerName.trim();
 
+    const parsedCash = Number(cashReceived.replace(",", "."));
+    const cashDetail =
+      payment === "Dinheiro" && Number.isFinite(parsedCash) && parsedCash > total
+        ? ` (Recebido: ${brl(parsedCash)} · Troco: ${brl(parsedCash - total)})`
+        : "";
+
     const lines = [
       `⚡ *WILLIAN ADEGA ELÉTRICA* ⚡`,
-      `📋 *Comanda de Balcão / Caixa*`,
+      `📋 *Comanda do PDV*`,
       `🕒 *Data/Hora:* ${now}`,
+      ...(clientDisplay ? [`👤 *Cliente:* ${clientDisplay}`] : []),
       `────────────────────────`,
-      `🛒 *ITENS DA COMANDA:*`,
-      itemsText + freightText,
+      `🛒 *ITENS:*`,
+      itemsText,
       `────────────────────────`,
       `💰 *Subtotal:* ${brl(itemsTotal)}`,
-      ...(selectedFreight ? [`🛵 *Taxa de Entrega:* ${brl(selectedFreight.price)}`] : []),
-      `⭐ *TOTAL A PAGAR:* ${brl(total)}`,
-      `💳 *Forma de Pagamento:* ${payment}${payment === "Dinheiro" && Number(cashReceived) > total
-        ? ` (Pago: ${brl(Number(cashReceived))} · Troco: ${brl(Number(cashReceived) - total)})`
-        : ""
-      }`,
-      `────────────────────────`,
-      selectedFreight
-        ? `🛵 *Modo:* Entrega em Domicílio (${selectedFreight.name})`
-        : `🏪 *Modo:* Venda Balcão / Retirada`,
-      ...(clientDisplay ? [`👤 *Cliente / Obs:* ${clientDisplay}`] : []),
+      ...(selectedFreight
+        ? [`🛵 *Taxa de Entrega (${selectedFreight.name}):* ${brl(selectedFreight.price)}`]
+        : []),
+      `💳 *Forma de Pagamento:* ${payment}${cashDetail}`,
+      `⭐ *VALOR TOTAL:* ${brl(total)}`,
       `────────────────────────`,
       `_Agradecemos a preferência! Volte sempre!_`,
     ];
 
     const msg = lines.join("\n");
-    window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`, "_blank");
+    const rawPhone = (selectedCustomer?.telefone || "").replace(/\D/g, "");
+    let waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    if (rawPhone.length >= 10) {
+      const phoneWithDdi = rawPhone.startsWith("55") && rawPhone.length >= 12 ? rawPhone : `55${rawPhone}`;
+      waUrl = `https://wa.me/${phoneWithDdi}?text=${encodeURIComponent(msg)}`;
+    }
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const finalize = useMutation({
@@ -775,25 +825,6 @@ function Pdv() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {/* Botão de Voz do Balcão */}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setSpeechEnabled(!speechEnabled);
-                      toast.info(speechEnabled ? "Áudio desativado no balcão." : "Áudio ativado no balcão.");
-                    }}
-                    className={`h-8 rounded-xl border text-xs font-bold transition ${
-                      speechEnabled
-                        ? "border-[#facc15] bg-[#facc15]/10 text-[#facc15]"
-                        : "border-[#1e2330] bg-[#111622] text-[#94a3b8]"
-                    }`}
-                  >
-                    {speechEnabled ? <Volume2 className="h-3.5 w-3.5 mr-1" /> : <VolumeX className="h-3.5 w-3.5 mr-1" />}
-                    {speechEnabled ? "Voz Ativa" : "Voz Mudo"}
-                  </Button>
-
                   {/* Botão de Modo Consulta de Preço (F9) */}
                   <Button
                     type="button"
@@ -804,7 +835,6 @@ function Pdv() {
                       setPriceCheckMode(next);
                       if (next) {
                         toast.info("Modo Consulta de Preço ativado: Bipe um item para ver o preço sem adicionar na comanda.");
-                        speakBalcaoText("Modo consulta de preço ativado", speechEnabled);
                       } else {
                         toast.info("Modo Venda normal ativado.");
                       }
@@ -888,6 +918,79 @@ function Pdv() {
                   {priceCheckMode ? "Consultar" : "Bipar / Inserir"}
                 </Button>
               </form>
+
+              {/* Resultados da Busca Instantânea a partir da 1ª letra */}
+              {parsedSearchInput.token.length >= 1 && (
+                <div className="rounded-xl border border-[#facc15]/30 bg-[#07090e] overflow-hidden shadow-xl">
+                  <div className="flex items-center justify-between px-3 py-1.5 bg-[#0f131d] border-b border-white/5 text-[10px] font-bold uppercase tracking-wider text-[#94a3b8]">
+                    <span className="flex items-center gap-1.5 text-[#facc15]">
+                      <Search className="h-3 w-3" />
+                      Resultados em tempo real ({instantSearchResults.length})
+                    </span>
+                    {instantSearchResults.length === 1 && (
+                      <span className="text-emerald-400">Pressione ENTER para adicionar</span>
+                    )}
+                  </div>
+                  {instantSearchResults.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-[#64748b]">
+                      Nenhum produto encontrado para &ldquo;{parsedSearchInput.token}&rdquo;.
+                    </div>
+                  ) : (
+                    <div className="max-h-64 overflow-y-auto divide-y divide-white/5">
+                      {instantSearchResults.map((prod: any) => {
+                        const pStock = prod.stock_quantity ?? 100;
+                        const outOfStock = pStock <= 0;
+                        return (
+                          <button
+                            key={prod.id}
+                            type="button"
+                            disabled={outOfStock && !priceCheckMode}
+                            onClick={() => selectInstantProduct(prod)}
+                            className={`w-full flex items-center justify-between gap-3 px-3 py-2 text-left transition ${
+                              outOfStock && !priceCheckMode
+                                ? "opacity-50 cursor-not-allowed"
+                                : "hover:bg-[#131826] cursor-pointer"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <div className="h-9 w-9 rounded-lg bg-[#0c0e14] border border-white/10 p-1 shrink-0 flex items-center justify-center overflow-hidden">
+                                <ProductPhoto
+                                  url={prod.image_url ?? null}
+                                  name={prod.name}
+                                  description={prod.description ?? ""}
+                                  objectFit="contain"
+                                  className="h-full w-full object-contain"
+                                />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-bold text-white truncate">
+                                  {renderHighlightedMatch(prod.name, parsedSearchInput.token)}
+                                </p>
+                                <p className="text-[10px] text-[#94a3b8] flex items-center gap-2">
+                                  <span>{prod.category}</span>
+                                  <span>·</span>
+                                  <span className={outOfStock ? "text-rose-400 font-bold" : "text-emerald-400"}>
+                                    {outOfStock ? "Esgotado" : `${pStock} un`}
+                                  </span>
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-mono text-xs font-black text-[#facc15]">
+                                {brl(prod.price)}
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-[#facc15] px-2 py-1 text-[10px] font-black text-[#090b10]">
+                                <Plus className="h-3 w-3" />
+                                {priceCheckMode ? "Ver" : parsedSearchInput.qty > 1 ? `+${parsedSearchInput.qty}` : "Add"}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Atalhos e Botões de Fotos/Promoções */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5 text-[11px] text-[#94a3b8]">
@@ -975,25 +1078,9 @@ function Pdv() {
                     )}
                   </div>
                 </div>
-
-                {lastScannedProduct && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      speakBalcaoText(
-                        `${lastScannedProduct.name}, ${brl(lastScannedProduct.price)}`,
-                        true
-                      );
-                    }}
-                    className="h-9 w-9 rounded-xl bg-white/5 hover:bg-white/10 text-[#facc15] flex items-center justify-center shrink-0 transition"
-                    title="Ouvir preço do item em voz alta"
-                  >
-                    <Volume2 className="h-4 w-4" />
-                  </button>
-                )}
               </div>
 
-              {/* Bloco Direita: Visor Gigante do Total a Pagar com Botão de Fala */}
+              {/* Bloco Direita: Visor Gigante do Total a Pagar */}
               <div className="md:col-span-5 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-[#121622] to-[#0c0e14] p-3.5 flex flex-col justify-between shadow-[0_0_25px_rgba(250,204,21,0.12)]">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] uppercase font-black tracking-wider text-[#94a3b8]">
@@ -1013,11 +1100,12 @@ function Pdv() {
                 <Button
                   type="button"
                   size="sm"
-                  onClick={handleAnnounceTotal}
-                  className="h-8 w-full bg-[#facc15] hover:bg-amber-300 text-[#090b10] font-black text-xs rounded-xl shadow-md transition"
+                  disabled={items.length === 0}
+                  onClick={handleShareWhatsAppComanda}
+                  className="h-8 w-full bg-emerald-500 hover:bg-emerald-400 text-[#090b10] font-black text-xs rounded-xl shadow-md transition disabled:opacity-40"
                 >
-                  <Volume2 className="h-3.5 w-3.5 mr-1.5" />
-                  Falar Valor para o Cliente
+                  <MessageCircle className="h-3.5 w-3.5 mr-1.5" />
+                  Enviar Comanda no WhatsApp
                 </Button>
               </div>
             </div>
@@ -1114,6 +1202,62 @@ function Pdv() {
                       </button>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Sugestões de Produtos Vinculadas à Comanda */}
+              {pdvSuggestions.length > 0 && (
+                <div className="mt-3 pt-3 border-t border-white/10">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-[#facc15] flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Sugestões para oferecer ao cliente
+                    </span>
+                    <span className="text-[10px] text-[#94a3b8]">1 clique para adicionar</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {pdvSuggestions.map((sug: any) => {
+                      const sStock = sug.stock_quantity ?? 100;
+                      const out = sStock <= 0;
+                      return (
+                        <button
+                          key={sug.id}
+                          type="button"
+                          disabled={out}
+                          onClick={() => selectInstantProduct(sug, 1)}
+                          className={`flex items-center gap-2 rounded-xl border p-2 text-left transition ${
+                            out
+                              ? "border-white/5 bg-[#07090e] opacity-40 cursor-not-allowed"
+                              : "border-white/10 bg-[#07090e] hover:border-[#facc15]/60 hover:bg-[#121622] cursor-pointer"
+                          }`}
+                        >
+                          <div className="h-9 w-9 rounded-lg bg-[#0c0e14] border border-white/10 p-1 shrink-0 flex items-center justify-center overflow-hidden">
+                            <ProductPhoto
+                              url={sug.image_url ?? null}
+                              name={sug.name}
+                              description={sug.description ?? ""}
+                              objectFit="contain"
+                              className="h-full w-full object-contain"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-bold text-white truncate">{sug.name}</p>
+                            <div className="flex items-center justify-between gap-1 mt-0.5">
+                              <span className="text-[11px] font-black text-[#facc15]">
+                                {brl(sug.price)}
+                              </span>
+                              <span className="text-[9px] text-[#94a3b8]">
+                                {out ? "Zero" : `${sStock} un`}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[#facc15] text-[#090b10]">
+                            <Plus className="h-3.5 w-3.5" />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>

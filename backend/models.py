@@ -46,7 +46,15 @@ class Produto(db.Model):
     descricao = db.Column(db.String(255), nullable=True)
     imagem_url = db.Column(db.String(500), nullable=True)
 
+    sugestoes_rel = db.relationship(
+        "ProdutoSugestao",
+        foreign_keys="ProdutoSugestao.produto_id",
+        cascade="all, delete-orphan",
+        lazy="select",
+    )
+
     def to_dict(self):
+        sugestoes_ids = [s.sugestao_produto_id for s in self.sugestoes_rel]
         return {
             "id": self.id,
             "nome": self.nome,
@@ -59,6 +67,7 @@ class Produto(db.Model):
             "ativo": self.ativo,
             "descricao": self.descricao or "",
             "imagem_url": self.imagem_url or "",
+            "sugestoes_ids": sugestoes_ids,
             # Aliases para compatibilidade total com o front-end existente
             "name": self.nome,
             "category": self.categoria,
@@ -67,6 +76,20 @@ class Produto(db.Model):
             "description": self.descricao or "",
             "image_url": self.imagem_url or "",
         }
+
+
+class ProdutoSugestao(db.Model):
+    __tablename__ = "produto_sugestoes"
+    __table_args__ = (
+        db.UniqueConstraint("produto_id", "sugestao_produto_id", name="uq_produto_sugestao"),
+        {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"},
+    )
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produtos.id", ondelete="CASCADE"), nullable=False)
+    sugestao_produto_id = db.Column(db.Integer, db.ForeignKey("produtos.id", ondelete="CASCADE"), nullable=False)
+
+    sugestao_produto = db.relationship("Produto", foreign_keys=[sugestao_produto_id], lazy="select")
 
 
 class Venda(db.Model):

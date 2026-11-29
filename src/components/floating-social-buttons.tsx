@@ -23,7 +23,7 @@ export function FloatingSocialButtons() {
   const whatsappUrl = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent("Olá! Gostaria de mais informações sobre os produtos da Adega.")}`;
 
   return (
-    <div className="fixed bottom-6 left-5 z-40 flex flex-col gap-3">
+    <div className="fixed bottom-24 left-3 z-30 flex flex-col gap-2.5 sm:bottom-6 sm:left-5 sm:z-40 sm:gap-3">
       {/* Botão Instagram */}
       <a
         href={INSTAGRAM_URL}
@@ -31,10 +31,10 @@ export function FloatingSocialButtons() {
         rel="noopener noreferrer"
         aria-label="Abrir Instagram da Adega"
         title="Siga nossa adega no Instagram"
-        className="group relative grid h-12 w-12 place-items-center rounded-full bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] shadow-lg transition-transform hover:scale-110 active:scale-95"
+        className="group relative grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-full bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] shadow-lg transition-transform hover:scale-110 active:scale-95"
       >
         <InstagramIcon />
-        <span className="pointer-events-none absolute left-14 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1 text-xs font-bold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+        <span className="pointer-events-none hidden sm:block absolute left-14 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1 text-xs font-bold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
           Instagram {INSTAGRAM_HANDLE}
         </span>
       </a>
@@ -46,10 +46,10 @@ export function FloatingSocialButtons() {
         rel="noopener noreferrer"
         aria-label="Falar no WhatsApp da Adega"
         title="Fale conosco no WhatsApp"
-        className="group relative grid h-12 w-12 place-items-center rounded-full bg-[#25D366] shadow-lg transition-transform hover:scale-110 active:scale-95"
+        className="group relative grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-full bg-[#25D366] shadow-lg transition-transform hover:scale-110 active:scale-95"
       >
         <WhatsAppIcon />
-        <span className="pointer-events-none absolute left-14 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1 text-xs font-bold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+        <span className="pointer-events-none hidden sm:block absolute left-14 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1 text-xs font-bold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
           WhatsApp (11) 93375-1995
         </span>
       </a>

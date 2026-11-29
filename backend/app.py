@@ -5,7 +5,7 @@ from functools import wraps
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from config import Config
-from models import db, Cliente, Produto, Venda, ItemVenda, SessaoCaixa
+from models import db, Cliente, Produto, ProdutoSugestao, Venda, ItemVenda, SessaoCaixa
 
 def require_auth(f):
     @wraps(f)
@@ -35,7 +35,7 @@ def create_app():
         app,
         resources={r"/api/*": {"origins": "*"}},
         supports_credentials=True,
-        allow_headers=["Content-Type", "Authorization", "Accept"],
+        allow_headers=["Content-Type", "Authorization", "Accept", "X-Adega-Api-Key"],
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
     )
 
@@ -88,6 +88,187 @@ def create_app():
             return jsonify([p.to_dict() for p in produtos]), 200
         except Exception as e:
             return jsonify({"erro": "Falha ao listar produtos", "detalhes": str(e)}), 500
+
+    def _sync_produto_sugestoes(produto_id, sugestoes_ids):
+        if sugestoes_ids is None:
+            return
+        ids_limpos = []
+        for raw_id in sugestoes_ids:
+            try:
+                sid = int(raw_id)
+                if sid != produto_id and sid not in ids_limpos:
+                    ids_limpos.append(sid)
+            except (TypeError, ValueError):
+                continue
+
+        ProdutoSugestao.query.filter_by(produto_id=produto_id).delete()
+        if ids_limpos:
+            existentes = {
+                p.id for p in Produto.query.filter(Produto.id.in_(ids_limpos)).all()
+            }
+            for sid in ids_limpos:
+                if sid in existentes:
+                    db.session.add(ProdutoSugestao(produto_id=produto_id, sugestao_produto_id=sid))
+
+    @app.route("/api/produtos", methods=["POST"])
+    @require_auth
+    def criar_produto():
+        try:
+            dados = request.get_json() or {}
+            nome = str(dados.get("nome") or dados.get("name") or "").strip()
+            if not nome:
+                return jsonify({"erro": "O campo 'nome' é obrigatório."}), 400
+
+            preco_raw = dados.get("preco_venda", dados.get("price", 0))
+            preco_venda = Decimal(str(preco_raw))
+            if preco_venda < 0:
+                return jsonify({"erro": "Preço de venda inválido."}), 400
+
+            custo_raw = dados.get("custo_compra")
+            custo_compra = Decimal(str(custo_raw)) if custo_raw not in (None, "") else None
+            estoque_atual = int(dados.get("estoque_atual", dados.get("stock_quantity", 0)) or 0)
+            codigo_barras = str(dados.get("codigo_barras") or "").strip() or None
+
+            produto = Produto(
+                nome=nome,
+                categoria=str(dados.get("categoria") or dados.get("category") or "Geral").strip(),
+                preco_venda=preco_venda,
+                custo_compra=custo_compra,
+                estoque_atual=estoque_atual,
+                codigo_barras=codigo_barras,
+                ativo=bool(dados.get("ativo", dados.get("active", True))),
+                descricao=str(dados.get("descricao") or dados.get("description") or "").strip(),
+                imagem_url=str(dados.get("imagem_url") or dados.get("image_url") or "").strip(),
+            )
+            db.session.add(produto)
+            db.session.flush()
+
+            if "sugestoes_ids" in dados and isinstance(dados["sugestoes_ids"], list):
+                _sync_produto_sugestoes(produto.id, dados["sugestoes_ids"])
+
+            db.session.commit()
+            return jsonify({"mensagem": "Produto cadastrado com sucesso!", "produto": produto.to_dict()}), 201
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({"erro": "Falha ao cadastrar produto", "detalhes": str(e)}), 500
+
+    @app.route("/api/produtos/<int:produto_id>", methods=["PUT"])
+    @require_auth
+    def atualizar_produto(produto_id):
+        try:
+            produto = Produto.query.get(produto_id)
+            if not produto:
+                return jsonify({"erro": f"Produto #{produto_id} não encontrado."}), 404
+
+            dados = request.get_json() or {}
+            if "nome" in dados or "name" in dados:
+                nome = str(dados.get("nome") or dados.get("name") or "").strip()
+                if nome:
+                    produto.nome = nome
+            if "categoria" in dados or "category" in dados:
+                produto.categoria = str(dados.get("categoria") or dados.get("category") or "Geral").strip()
+            if "preco_venda" in dados or "price" in dados:
+                produto.preco_venda = Decimal(str(dados.get("preco_venda", dados.get("price", produto.preco_venda))))
+            if "custo_compra" in dados:
+                custo_raw = dados.get("custo_compra")
+                produto.custo_compra = Decimal(str(custo_raw)) if custo_raw not in (None, "") else None
+            if "estoque_atual" in dados or "stock_quantity" in dados:
+                produto.estoque_atual = int(dados.get("estoque_atual", dados.get("stock_quantity", produto.estoque_atual)) or 0)
+            if "codigo_barras" in dados:
+                produto.codigo_barras = str(dados.get("codigo_barras") or "").strip() or None
+            if "ativo" in dados or "active" in dados:
+                produto.ativo = bool(dados.get("ativo", dados.get("active", True)))
+            if "descricao" in dados or "description" in dados:
+                produto.descricao = str(dados.get("descricao") or dados.get("description") or "").strip()
+            if "imagem_url" in dados or "image_url" in dados:
+                produto.imagem_url = str(dados.get("imagem_url") or dados.get("image_url") or "").strip()
+
+            if "sugestoes_ids" in dados and isinstance(dados["sugestoes_ids"], list):
+                _sync_produto_sugestoes(produto.id, dados["sugestoes_ids"])
+
+            db.session.commit()
+            return jsonify({"mensagem": "Produto atualizado com sucesso!", "produto": produto.to_dict()}), 200
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({"erro": "Falha ao atualizar produto", "detalhes": str(e)}), 500
+
+    @app.route("/api/produtos/<int:produto_id>/sugestoes", methods=["GET"])
+    def listar_sugestoes_produto(produto_id):
+        try:
+            produto = Produto.query.get(produto_id)
+            if not produto:
+                return jsonify({"erro": f"Produto #{produto_id} não encontrado."}), 404
+
+            sugestoes = [
+                rel.sugestao_produto
+                for rel in produto.sugestoes_rel
+                if rel.sugestao_produto and rel.sugestao_produto.ativo
+            ]
+            # Prioriza itens com estoque disponível
+            sugestoes.sort(key=lambda p: (0 if (p.estoque_atual or 0) > 0 else 1, -(p.estoque_atual or 0), p.nome))
+            return jsonify({
+                "produto_id": produto_id,
+                "sugestoes_ids": [p.id for p in sugestoes],
+                "sugestoes": [p.to_dict() for p in sugestoes],
+            }), 200
+        except Exception as e:
+            return jsonify({"erro": "Falha ao consultar sugestões do produto", "detalhes": str(e)}), 500
+
+    @app.route("/api/produtos/<int:produto_id>/sugestoes", methods=["PUT"])
+    @require_auth
+    def salvar_sugestoes_produto(produto_id):
+        try:
+            produto = Produto.query.get(produto_id)
+            if not produto:
+                return jsonify({"erro": f"Produto #{produto_id} não encontrado."}), 404
+
+            dados = request.get_json() or {}
+            sugestoes_ids = dados.get("sugestoes_ids", [])
+            if not isinstance(sugestoes_ids, list):
+                return jsonify({"erro": "O campo 'sugestoes_ids' deve ser uma lista de IDs."}), 400
+
+            _sync_produto_sugestoes(produto.id, sugestoes_ids)
+            db.session.commit()
+
+            return jsonify({
+                "mensagem": "Sugestões atualizadas com sucesso!",
+                "produto_id": produto.id,
+                "sugestoes_ids": [s.sugestao_produto_id for s in produto.sugestoes_rel],
+            }), 200
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({"erro": "Falha ao salvar sugestões do produto", "detalhes": str(e)}), 500
+
+    @app.route("/api/sugestoes", methods=["GET"])
+    def consultar_sugestoes_carrinho():
+        try:
+            raw_ids = request.args.get("produto_ids", "").strip()
+            if not raw_ids:
+                return jsonify([]), 200
+
+            cart_ids = []
+            for part in raw_ids.split(","):
+                part = part.strip()
+                if part.isdigit():
+                    cart_ids.append(int(part))
+
+            if not cart_ids:
+                return jsonify([]), 200
+
+            rels = ProdutoSugestao.query.filter(ProdutoSugestao.produto_id.in_(cart_ids)).all()
+            seen = set(cart_ids)
+            candidatos = []
+            for rel in rels:
+                p = rel.sugestao_produto
+                if p and p.ativo and p.id not in seen:
+                    seen.add(p.id)
+                    candidatos.append(p)
+
+            # Prioriza itens com estoque disponível
+            candidatos.sort(key=lambda p: (0 if (p.estoque_atual or 0) > 0 else 1, -(p.estoque_atual or 0), p.nome))
+            return jsonify([p.to_dict() for p in candidatos[:8]]), 200
+        except Exception as e:
+            return jsonify({"erro": "Falha ao consultar sugestões", "detalhes": str(e)}), 500
 
     # =========================================================================
     # 2. CLIENTES: GET (Busca/Autocomplete) e POST (Cadastro Rápido)

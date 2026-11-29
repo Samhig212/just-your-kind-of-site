@@ -1,17 +1,30 @@
 import { describe, it, expect } from "vitest";
-import { recommendations, summarizeSales, dayRange, validDelivery } from "@/lib/store-rules";
+import {
+  recommendations,
+  resolveProductSuggestions,
+  summarizeSales,
+  dayRange,
+  validDelivery,
+} from "@/lib/store-rules";
 describe("Complementary products", () => {
   const products = [
-    { id: "beer", name: "Brahma", category: "Cervejas", price: 4.51 },
-    { id: "nuts", name: "Amendoim Dori", category: "Petiscos", price: 6.9 },
-    { id: "chips", name: "Ruffles", category: "Petiscos", price: 9.9 },
-    { id: "inactive", name: "Inativo", category: "Petiscos", price: 5, active: false },
-    { id: "invalid", name: "Inválido", category: "Petiscos", price: NaN },
+    { id: "beer", name: "Brahma", category: "Cervejas", price: 4.51, stock_quantity: 50 },
+    { id: "nuts", name: "Amendoim Dori", category: "Petiscos", price: 6.9, stock_quantity: 10 },
+    { id: "chips", name: "Ruffles", category: "Petiscos", price: 9.9, stock_quantity: 25 },
+    { id: "ice", name: "Gelo 5kg", category: "Gelo", price: 12, stock_quantity: 0 },
+    { id: "inactive", name: "Inativo", category: "Petiscos", price: 5, active: false, stock_quantity: 10 },
+    { id: "invalid", name: "Inválido", category: "Petiscos", price: NaN, stock_quantity: 10 },
   ];
   it("suggests snacks for beer without suggesting cart items or unavailable products", () =>
     expect(recommendations(products, { beer: 1, nuts: 1 }).map((p) => p.id)).toEqual(["chips"]));
   it("suggests drinks for snacks", () =>
     expect(recommendations(products, { nuts: 1 }).map((p) => p.id)).toEqual(["beer"]));
+  it("prioritizes explicitly linked suggestions with available stock first", () => {
+    const res = resolveProductSuggestions(products, { beer: 1 }, { beer: ["ice", "chips"] });
+    expect(res[0]?.id).toBe("chips");
+    expect(res[0]?.isLinkedSuggestion).toBe(true);
+    expect(res.map((p) => p.id)).toContain("ice");
+  });
 });
 describe("Daily reporting", () => {
   it("counts only confirmed revenue and sold items while retaining all orders", () => {

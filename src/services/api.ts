@@ -29,6 +29,7 @@ export interface ProdutoBackend {
   ativo?: boolean;
   descricao?: string;
   imagem_url?: string;
+  sugestoes_ids?: number[];
   // Campos de compatibilidade com o front-end existente
   name?: string;
   category?: string;
@@ -239,5 +240,69 @@ export async function getVendas(dataFiltro?: string): Promise<any[]> {
  */
 export async function checkBackendHealth(): Promise<{ status: string; database: string }> {
   return request<{ status: string; database: string }>("/api/health");
+}
+
+/**
+ * POST /api/produtos e PUT /api/produtos/<id>: Cria ou atualiza produto (com sugestões vinculadas)
+ */
+export async function upsertProdutoBackend(payload: {
+  id?: number;
+  nome: string;
+  categoria?: string;
+  preco_venda: number;
+  custo_compra?: number | null;
+  estoque_atual?: number;
+  codigo_barras?: string | null;
+  ativo?: boolean;
+  descricao?: string;
+  imagem_url?: string;
+  sugestoes_ids?: number[];
+}): Promise<{ mensagem: string; produto: ProdutoBackend }> {
+  if (payload.id) {
+    return request<{ mensagem: string; produto: ProdutoBackend }>(`/api/produtos/${payload.id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  }
+  return request<{ mensagem: string; produto: ProdutoBackend }>("/api/produtos", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * PUT /api/produtos/<id>/sugestoes: Salva os IDs de produtos sugeridos para um item
+ */
+export async function saveProdutoSugestoes(
+  produtoId: number,
+  sugestoesIds: number[]
+): Promise<{ mensagem: string; produto_id: number; sugestoes_ids: number[] }> {
+  return request<{ mensagem: string; produto_id: number; sugestoes_ids: number[] }>(
+    `/api/produtos/${produtoId}/sugestoes`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ sugestoes_ids: sugestoesIds }),
+    }
+  );
+}
+
+/**
+ * GET /api/produtos/<id>/sugestoes: Consulta os produtos sugeridos de um item
+ */
+export async function getProdutoSugestoes(
+  produtoId: number
+): Promise<{ produto_id: number; sugestoes_ids: number[]; sugestoes: ProdutoBackend[] }> {
+  return request<{ produto_id: number; sugestoes_ids: number[]; sugestoes: ProdutoBackend[] }>(
+    `/api/produtos/${produtoId}/sugestoes`
+  );
+}
+
+/**
+ * GET /api/sugestoes?produto_ids=...: Consulta sugestões consolidadas para os itens do carrinho/comanda
+ */
+export async function getSugestoesParaCarrinho(produtoIds: number[]): Promise<ProdutoBackend[]> {
+  if (!produtoIds.length) return [];
+  const qs = encodeURIComponent(produtoIds.join(","));
+  return request<ProdutoBackend[]>(`/api/sugestoes?produto_ids=${qs}`);
 }
 
