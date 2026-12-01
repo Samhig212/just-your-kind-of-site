@@ -49,12 +49,15 @@ import {
   formatCep,
   toDeliveryInfo,
   WHATSAPP_PHONE,
+  PIX_KEY,
+  PIX_KEY_DISPLAY,
   getCustomerSession,
   saveCustomerSession,
   clearCustomerSession,
   type CustomerProfile,
   type PaymentMethod,
 } from "@/lib/cart";
+import { generatePixPayload, getPixQrCodeUrl } from "@/lib/pix";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
@@ -157,7 +160,13 @@ function EntrarPage() {
 
   // Cart & Customer state
   const [cart, setCartState] = useState<Record<string, number>>(() => getSavedCart());
-  const [profile, setProfileState] = useState<CustomerProfile>(() => getSavedCustomer());
+  const [profile, setProfileState] = useState<CustomerProfile>(() => {
+    const saved = getSavedCustomer();
+    if (saved.paymentMethod !== "Pix" && saved.paymentMethod !== "Dinheiro") {
+      return { ...saved, paymentMethod: "Pix" };
+    }
+    return saved;
+  });
   const [currentStep, setCurrentStep] = useState(0);
 
   // Auth state
@@ -177,7 +186,13 @@ function EntrarPage() {
   // Order submission state
   const [submitting, setSubmitting] = useState(false);
   const [requestKey, setRequestKey] = useState<string | null>(null);
-  const [completedOrder, setCompletedOrder] = useState<{ id: string; total: number } | null>(null);
+  const [completedOrder, setCompletedOrder] = useState<{
+    id: string;
+    total: number;
+    paymentMethod: PaymentMethod;
+    pixPayload: string;
+    whatsappUrl: string;
+  } | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
 
   // Sync cart from window event or storage
@@ -467,7 +482,7 @@ function EntrarPage() {
   };
 
   // Submit order handler
-  const handleFinalize = async (viaWhatsApp: boolean) => {
+  const handleFinalize = async (autoOpenWhatsApp: boolean = true) => {
     if (submitting) return;
     if (cartItems.length === 0) {
       toast.error("Seu carrinho está vazio.");
@@ -484,13 +499,12 @@ function EntrarPage() {
     setRequestKey(key);
     setSubmitting(true);
 
-    const popup = viaWhatsApp ? window.open("about:blank", "_blank") : null;
+    // Abre janela do WhatsApp antecipadamente para evitar bloqueio de pop-up em navegadores mobile/desktop
+    const popup = autoOpenWhatsApp ? window.open("about:blank", "_blank") : null;
 
     try {
-      let finalPayment = profile.paymentMethod;
-      if (finalPayment === "Dinheiro" && profile.needsChange && profile.changeFor) {
-        finalPayment = `Dinheiro (Troco para ${profile.changeFor})` as PaymentMethod;
-      }
+      const selectedPayment: PaymentMethod =
+        profile.paymentMethod === "Dinheiro" ? "Dinheiro" : "Pix";
 
       const orderItems = cartItems.map((i) => ({ productId: i.id, quantity: i.qty }));
       const isUuid =
@@ -504,73 +518,91 @@ function EntrarPage() {
         data: {
           requestKey: key,
           items: orderItems,
-          paymentMethod: profile.paymentMethod,
+          paymentMethod: selectedPayment,
           delivery,
         },
       });
 
-      if (viaWhatsApp) {
-        const orderCode = order.id.slice(0, 8).toUpperCase();
-        const now = new Date().toLocaleString("pt-BR", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-        const itemsText = cartItems
-          .map(
-            (i) =>
-              `• ${i.qty}x ${i.name}${i.description ? ` (${i.description})` : ""} - ${brl(
-                i.price * i.qty,
-              )}`,
-          )
-          .join("\n");
-        const freightText =
-          profile.mode === "entrega" && selectedRate
-            ? `\n• 🛵 Taxa de Entrega (${selectedRate.name}): ${brl(selectedRate.price)}`
-            : "";
+      const orderCode = order.id.slice(0, 8).toUpperCase();
+      const pixPayload = generatePixPayload({
+        amount: order.total,
+        txid: `ADEGA${orderCode}`,
+      });
 
-        const changeInfo =
-          profile.paymentMethod === "Dinheiro" && profile.needsChange && profile.changeFor
-            ? ` (Troco para ${brl(Number(profile.changeFor))})`
-            : "";
+      const now = new Date().toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      const itemsText = cartItems
+        .map(
+          (i) =>
+            `• ${i.qty}x ${i.name}${i.description ? ` (${i.description})` : ""} - ${brl(
+              i.price * i.qty,
+            )}`,
+        )
+        .join("\n");
+      const freightText =
+        profile.mode === "entrega" && selectedRate
+          ? `\n• 🛵 Taxa de Entrega (${selectedRate.name}): ${brl(selectedRate.price)}`
+          : "";
 
-        const lines = [
-          `⚡ *WILLIAN ADEGA ELÉTRICA* ⚡`,
-          `📋 *Comanda / Pedido:* #${orderCode}`,
-          `🕒 *Data/Hora:* ${now}`,
-          `────────────────────────`,
-          `🛒 *ITENS DO PEDIDO:*`,
-          itemsText + freightText,
-          `────────────────────────`,
-          `💰 *Total a Pagar:* ${brl(order.total)}`,
-          `💳 *Forma de Pagamento:* ${profile.paymentMethod}${changeInfo}`,
-          `────────────────────────`,
-          profile.mode === "entrega"
-            ? `🛵 *Modo:* Entrega em Domicílio\n📍 *Endereço:* ${delivery.address ?? "Não informado"}\n🏘️ *Região:* ${selectedRate?.name ?? profile.neighborhood ?? "Padrão"}`
-            : `🏪 *Modo:* Retirada no Balcão da Loja`,
-          `👤 *Cliente:* ${delivery.name} · ${profile.phone}`,
-          `────────────────────────`,
-          `_Pedido registrado com sucesso no sistema. Bebidas geladas a caminho!_`,
-        ];
+      const changeInfo =
+        selectedPayment === "Dinheiro" && profile.needsChange && profile.changeFor
+          ? ` (Troco para ${brl(Number(profile.changeFor.replace(",", ".")))})`
+          : "";
 
-        const msg = lines.join("\n");
-        const url = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`;
+      const pixNoticeLine =
+        selectedPayment === "Pix"
+          ? `📲 *PIX (Chave Telefone):* ${PIX_KEY_DISPLAY}\n⚠️ *Atenção:* Vou enviar o comprovante do PIX aqui no WhatsApp para confirmar o pedido!`
+          : `💵 *Pagamento na entrega/retirada em Dinheiro*`;
+
+      const lines = [
+        `⚡ *NOVO PEDIDO NO SITE — WILLIAN ADEGA ELÉTRICA* ⚡`,
+        `📋 *Pedido:* #${orderCode}`,
+        `🕒 *Data/Hora:* ${now}`,
+        `────────────────────────`,
+        `🛒 *ITENS DO PEDIDO:*`,
+        itemsText + freightText,
+        `────────────────────────`,
+        `💰 *Total a Pagar:* ${brl(order.total)}`,
+        `💳 *Forma de Pagamento:* ${selectedPayment}${changeInfo}`,
+        pixNoticeLine,
+        `────────────────────────`,
+        profile.mode === "entrega"
+          ? `🛵 *Modo:* Entrega em Domicílio\n📍 *Endereço:* ${delivery.address ?? "Não informado"}\n🏘️ *Região:* ${selectedRate?.name ?? profile.neighborhood ?? "Padrão"}`
+          : `🏪 *Modo:* Retirada no Balcão da Loja`,
+        `👤 *Cliente:* ${delivery.name} · ${profile.phone}`,
+        `────────────────────────`,
+        `_Pedido registrado automaticamente pelo site oficial._`,
+      ];
+
+      const msg = lines.join("\n");
+      const whatsappUrl = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`;
+
+      if (autoOpenWhatsApp) {
         if (popup) {
           popup.opener = null;
-          popup.location.href = url;
+          popup.location.href = whatsappUrl;
         } else {
-          window.location.href = url;
+          window.open(whatsappUrl, "_blank", "noopener,noreferrer");
         }
       }
 
       clearCart();
-      setCompletedOrder({ id: order.id, total: order.total });
+      setCompletedOrder({
+        id: order.id,
+        total: order.total,
+        paymentMethod: selectedPayment,
+        pixPayload,
+        whatsappUrl,
+      });
       toast.success(
-        viaWhatsApp
-          ? "Pedido registrado e enviado para o WhatsApp!"
-          : "Pedido registrado com sucesso no site!",
+        selectedPayment === "Pix"
+          ? "Pedido registrado! Pague o PIX e envie o comprovante no WhatsApp da loja."
+          : "Pedido registrado e aviso enviado para o WhatsApp da loja!",
       );
     } catch (e) {
       popup?.close();
@@ -608,8 +640,8 @@ function EntrarPage() {
             trincando de geladas!
           </p>
 
-          <div className="mt-8 rounded-2xl border bg-card p-6 text-left shadow-glow">
-            <div className="flex items-center justify-between border-b pb-4">
+          <div className="mt-6 rounded-2xl border bg-card p-5 sm:p-6 text-left shadow-glow">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
               <div>
                 <p className="text-xs uppercase tracking-wider text-muted-foreground">
                   Número do Pedido
@@ -618,10 +650,71 @@ function EntrarPage() {
                   #{completedOrder.id.slice(0, 8).toUpperCase()}
                 </p>
               </div>
-              <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold text-primary">
-                Aguardando confirmação
+              <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-3 py-1 text-xs font-bold text-primary">
+                {completedOrder.paymentMethod === "Pix"
+                  ? "Aguardando comprovante PIX"
+                  : "Aguardando confirmação"}
               </span>
             </div>
+
+            {/* Bloco PIX com QR Code e Chave Telefone */}
+            {completedOrder.paymentMethod === "Pix" && (
+              <div className="mt-5 rounded-2xl border border-[#facc15]/40 bg-[#0b0f18] p-4 sm:p-5 text-center space-y-4">
+                <div className="space-y-1">
+                  <p className="text-xs font-black uppercase tracking-wider text-[#facc15]">
+                    Pagamento via PIX · Chave Telefone
+                  </p>
+                  <p className="text-sm font-bold text-white">
+                    Chave PIX: <span className="text-[#facc15]">{PIX_KEY_DISPLAY}</span>
+                  </p>
+                </div>
+
+                <div className="mx-auto w-fit rounded-2xl bg-white p-3 shadow-xl">
+                  <img
+                    src={getPixQrCodeUrl(completedOrder.pixPayload, 220)}
+                    alt="QR Code PIX Willian Adega Elétrica"
+                    className="h-48 w-48 sm:h-52 sm:w-52 object-contain"
+                  />
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(completedOrder.pixPayload);
+                        toast.success("Código PIX Copia e Cola copiado!");
+                      } catch {
+                        toast.error("Não foi possível copiar o código PIX.");
+                      }
+                    }}
+                    className="w-full rounded-xl bg-[#facc15] text-[#090b10] font-extrabold hover:bg-amber-300"
+                  >
+                    Copiar PIX (Copia e Cola)
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(PIX_KEY);
+                        toast.success(`Chave PIX ${PIX_KEY_DISPLAY} copiada!`);
+                      } catch {
+                        toast.error("Não foi possível copiar a chave.");
+                      }
+                    }}
+                    className="w-full rounded-xl border-white/20 text-white hover:bg-white/10 font-bold"
+                  >
+                    Copiar Telefone: {PIX_KEY_DISPLAY}
+                  </Button>
+                </div>
+
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300 font-semibold">
+                  ⚠️ Para o pedido ser confirmado e liberado para entrega/retirada, envie o{" "}
+                  <strong className="text-white">comprovante do PIX</strong> no WhatsApp da loja!
+                </div>
+              </div>
+            )}
 
             <div className="mt-4 space-y-2 text-sm">
               <p>
@@ -643,7 +736,7 @@ function EntrarPage() {
               )}
               <p>
                 <span className="font-semibold text-muted-foreground">Pagamento:</span>{" "}
-                {profile.paymentMethod}
+                {completedOrder.paymentMethod}
               </p>
               <p className="border-t pt-2 text-base font-bold">
                 <span className="text-muted-foreground">Total:</span> {brl(completedOrder.total)}
@@ -651,23 +744,24 @@ function EntrarPage() {
             </div>
           </div>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Button
               onClick={() => {
-                const msg = `Olá! Gostaria de acompanhar o pedido #${completedOrder.id.slice(0, 8).toUpperCase()} no valor de ${brl(completedOrder.total)}.`;
-                window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`);
+                window.open(completedOrder.whatsappUrl, "_blank", "noopener,noreferrer");
               }}
-              variant="outline"
-              className="flex-1 font-bold"
+              className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold h-12 rounded-xl"
             >
-              Falar com a Adega no WhatsApp
+              {completedOrder.paymentMethod === "Pix"
+                ? "Enviar Comprovante no WhatsApp"
+                : "Enviar Pedido no WhatsApp da Loja"}
             </Button>
             <Button
+              variant="outline"
               onClick={() => {
                 setCompletedOrder(null);
                 navigate({ to: "/" });
               }}
-              className="flex-1 bg-electric font-bold text-primary-foreground shadow-glow"
+              className="flex-1 font-bold h-12 rounded-xl"
             >
               Fazer Novo Pedido
             </Button>
@@ -1416,54 +1510,14 @@ function EntrarPage() {
                 >
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 font-bold text-foreground">
-                      <QrCode className="h-5 w-5 text-primary" /> Pix
+                      <QrCode className="h-5 w-5 text-primary" /> PIX
                     </span>
                     <span className="rounded-full bg-electric/20 px-2 py-0.5 text-xs font-bold text-primary">
-                      Instantâneo
+                      QR Code + Chave
                     </span>
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    QR Code e chave Pix gerados na confirmação ou pago no ato da entrega.
-                  </p>
-                </div>
-
-                {/* Cartão de Crédito */}
-                <div
-                  onClick={() => updateProfile({ paymentMethod: "Cartão de crédito" })}
-                  className={`cursor-pointer rounded-2xl border p-4 transition ${
-                    profile.paymentMethod === "Cartão de crédito"
-                      ? "border-primary bg-primary/10 shadow-glow"
-                      : "border-border bg-card/60 hover:border-primary/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 font-bold text-foreground">
-                      <CreditCard className="h-5 w-5 text-primary" /> Cartão de Crédito
-                    </span>
-                    <span className="text-xs text-muted-foreground">Maquininha</span>
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Pagamento na maquininha na entrega ou retirada (Visa, Master, Elo, etc.).
-                  </p>
-                </div>
-
-                {/* Cartão de Débito */}
-                <div
-                  onClick={() => updateProfile({ paymentMethod: "Cartão de débito" })}
-                  className={`cursor-pointer rounded-2xl border p-4 transition ${
-                    profile.paymentMethod === "Cartão de débito"
-                      ? "border-primary bg-primary/10 shadow-glow"
-                      : "border-border bg-card/60 hover:border-primary/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 font-bold text-foreground">
-                      <CreditCard className="h-5 w-5 text-primary" /> Cartão de Débito
-                    </span>
-                    <span className="text-xs text-muted-foreground">Maquininha</span>
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Pagamento com cartão de débito na maquininha na entrega ou retirada.
+                    Chave Telefone: <strong className="text-foreground">{PIX_KEY_DISPLAY}</strong>. Envie o comprovante no WhatsApp da loja para confirmar.
                   </p>
                 </div>
 
@@ -1487,6 +1541,19 @@ function EntrarPage() {
                   </p>
                 </div>
               </div>
+
+              {/* Aviso e QR Code prévio se PIX */}
+              {profile.paymentMethod === "Pix" && (
+                <div className="mt-4 rounded-xl border border-[#facc15]/30 bg-[#facc15]/5 p-4 text-xs sm:text-sm space-y-2">
+                  <p className="font-bold text-[#facc15]">
+                    📲 Chave PIX (Telefone da Loja): {PIX_KEY_DISPLAY}
+                  </p>
+                  <p className="text-muted-foreground">
+                    Ao finalizar, o <strong className="text-foreground">QR Code PIX</strong> será gerado automaticamente com o valor exato do seu pedido.{" "}
+                    <strong className="text-foreground">Para o pedido ser confirmado, envie o comprovante no WhatsApp da loja.</strong>
+                  </p>
+                </div>
+              )}
 
               {/* Troco option if Dinheiro */}
               {profile.paymentMethod === "Dinheiro" && (
@@ -1704,24 +1771,24 @@ function EntrarPage() {
                     </div>
                   </div>
 
-                  {/* Actions: Finalizar no Site & Finalizar no WhatsApp */}
+                  {/* Actions: Finalizar Pedido com Aviso Automático no WhatsApp e QR Code PIX */}
                   <div className="space-y-3">
                     <Button
                       disabled={submitting}
-                      onClick={() => handleFinalize(false)}
-                      className="h-13 w-full rounded-full bg-electric text-base font-extrabold text-primary-foreground shadow-glow disabled:opacity-50"
-                    >
-                      {submitting ? "Processando..." : "Confirmar e Finalizar Pedido no Site"}
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      disabled={submitting}
                       onClick={() => handleFinalize(true)}
-                      className="h-12 w-full rounded-full border-green-600/40 text-green-500 hover:bg-green-600/10 hover:text-green-400 font-bold"
+                      className="h-14 w-full rounded-2xl bg-electric text-sm sm:text-base font-extrabold text-primary-foreground shadow-glow disabled:opacity-50"
                     >
-                      Finalizar e Enviar para o WhatsApp
+                      {submitting
+                        ? "Finalizando pedido..."
+                        : profile.paymentMethod === "Pix"
+                          ? "Finalizar Pedido, Gerar QR Code PIX e Avisar WhatsApp"
+                          : "Finalizar Pedido e Avisar no WhatsApp da Loja"}
                     </Button>
+                    <p className="text-center text-[11px] text-muted-foreground">
+                      {profile.paymentMethod === "Pix"
+                        ? "O QR Code PIX aparecerá na tela seguinte e o WhatsApp da loja abrirá para você enviar o comprovante."
+                        : "Seu pedido será registrado no sistema e uma mensagem de aviso será aberta automaticamente no WhatsApp da loja."}
+                    </p>
                   </div>
                 </div>
               )}

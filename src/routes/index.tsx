@@ -582,14 +582,13 @@ function Index() {
 
   const change = (id: string, d: number) => {
     setRequestKey(null);
-    setCart((c) => {
-      const q = (c[id] ?? 0) + d;
-      const n = { ...c };
-      if (q <= 0) delete n[id];
-      else n[id] = q;
-      saveCart(n);
-      return n;
-    });
+    const current = getSavedCart();
+    const q = (current[id] ?? 0) + d;
+    const n = { ...current };
+    if (q <= 0) delete n[id];
+    else n[id] = q;
+    setCart(n);
+    saveCart(n);
   };
 
   const [step, setStep] = useState<"cart" | "dados" | "revisao">("cart");
@@ -1188,10 +1187,10 @@ function Index() {
           <div className="space-y-4 sm:space-y-6 text-center lg:col-span-7 lg:text-left">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#facc15]/40 bg-[#facc15]/10 px-3.5 py-1.5 text-[11px] sm:text-sm font-bold text-[#facc15] backdrop-blur-md shadow-[0_0_15px_rgba(250,204,21,0.2)] animate-pulse">
               <Zap className="h-3.5 w-3.5 sm:h-4 sm:w-4 fill-current" />
-              <span>A Adega mais rápida da região · Marsilac</span>
+              <span>A Adega mais rápida da região · Colônia (Zona Sul)</span>
             </div>
 
-            <h1 className="font-display text-3xl sm:text-5xl lg:text-7xl font-black uppercase tracking-tight text-white leading-[1.06]">
+            <h1 className="font-display text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-white leading-[1.08]">
               Sede de quê? <br />
               <span className="bg-gradient-to-r from-[#facc15] via-amber-300 to-[#fde047] bg-clip-text text-transparent drop-shadow-[0_4px_30px_rgba(250,204,21,0.35)]">
                 A gente resolve agora.
@@ -1229,7 +1228,7 @@ function Index() {
                 <Snowflake className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-cyan-400" /> Trincando de Gelada
               </span>
               <span className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#121622]/80 px-2.5 py-1.5 sm:px-3">
-                <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#facc15]" /> Até as 02h
+                <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#facc15]" /> 09h às 22h
               </span>
               <span className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#121622]/80 px-2.5 py-1.5 sm:px-3">
                 <Bike className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-400" /> 30-45 min
@@ -1237,21 +1236,38 @@ function Index() {
             </div>
           </div>
 
-          {/* Coluna Visual: Fachada no Modelo Original com Glow Elétrico e Card de Status */}
-          <div className="relative mx-auto w-full max-w-sm sm:max-w-lg lg:col-span-5">
+          {/* Coluna Visual: Logo Oficial da Adega Elétrica com Glow Elétrico e Card de Status */}
+          <div className="relative mx-auto w-full max-w-xs sm:max-w-md lg:col-span-5">
             <div className="relative">
               <div className="absolute -inset-4 rounded-[2.5rem] bg-electric opacity-25 blur-3xl" />
-              <div className="relative aspect-[4/3] sm:aspect-square w-full rounded-3xl overflow-hidden border border-white/15 shadow-glow">
-                <img
-                  src={fachada.url}
-                  alt="Willian Adega Elétrica - Marsilac"
-                  loading="eager"
-                  className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#07090e]/80 via-transparent to-transparent opacity-60" />
+              <div className="relative aspect-square w-full rounded-3xl overflow-hidden border border-white/15 bg-gradient-to-b from-[#0e1320] via-[#090c14] to-[#06080d] shadow-glow flex flex-col items-center justify-center p-6 sm:p-8">
+                {/* Efeito de raios / brilho radial atrás do logo */}
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.22)_0%,rgba(250,204,21,0.12)_42%,transparent_72%)]" />
+
+                {/* Emblema Oficial Circular da Adega Elétrica */}
+                <div className="relative z-10 mb-14 flex flex-col items-center">
+                  <div className="relative grid h-40 w-40 sm:h-52 sm:w-52 place-items-center rounded-full border-4 border-[#facc15] bg-gradient-to-br from-[#0d1526] via-[#0a101d] to-[#060911] shadow-[0_0_50px_rgba(56,189,248,0.45),0_0_25px_rgba(250,204,21,0.35)]">
+                    <div className="absolute inset-2 rounded-full border border-sky-400/40 animate-pulse" />
+                    <span className="absolute top-3.5 sm:top-4 font-display text-[11px] sm:text-xs font-black uppercase tracking-[0.28em] text-[#facc15]">
+                      ADEGA
+                    </span>
+                    <span className="font-display text-7xl sm:text-8xl font-black text-white drop-shadow-[0_0_20px_rgba(56,189,248,0.85)] select-none">
+                      W
+                    </span>
+                    <span className="absolute bottom-3.5 sm:bottom-4 font-display text-[11px] sm:text-xs font-black uppercase tracking-[0.22em] text-[#facc15]">
+                      ELÉTRICA
+                    </span>
+                    <span className="absolute -right-1.5 -bottom-1.5 grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-full bg-[#facc15] text-[#090b10] shadow-[0_0_20px_rgba(250,204,21,0.7)] border-2 border-[#090b10]">
+                      <Zap className="h-5 w-5 sm:h-6 sm:w-6 fill-current" />
+                    </span>
+                  </div>
+                  <p className="mt-4 font-display text-sm sm:text-base font-black uppercase tracking-[0.2em] text-white">
+                    WILLIAN <span className="text-[#facc15]">ADEGA ELÉTRICA</span>
+                  </p>
+                </div>
 
                 {/* Card Flutuante de Status */}
-                <div className="absolute bottom-5 left-5 right-5 rounded-2xl border border-white/15 bg-[#0b0e17]/90 p-4 shadow-2xl backdrop-blur-xl">
+                <div className="absolute bottom-4 left-4 right-4 sm:bottom-5 sm:left-5 sm:right-5 rounded-2xl border border-white/15 bg-[#0b0e17]/90 p-3.5 sm:p-4 shadow-2xl backdrop-blur-xl">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#facc15] text-[#090b10] font-black">
@@ -1763,10 +1779,10 @@ function Index() {
               Horário de Funcionamento
             </h3>
             <p className="text-xs leading-relaxed">
-              Segunda a Domingo: <strong className="text-white">10h00 às 02h00</strong>
+              Todos os dias: <strong className="text-white">09:00 às 22:00</strong>
             </p>
             <p className="text-xs leading-relaxed text-[#94a3b8]">
-              Entrega em domicílio e retirada no balcão da loja física em Marsilac.
+              Entrega em domicílio e retirada no balcão da loja física na Zona Sul de São Paulo.
             </p>
           </div>
 
@@ -1775,11 +1791,10 @@ function Index() {
             <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-white">
               Endereço Físico
             </h3>
-            <p className="text-xs font-bold text-white flex items-center gap-1.5">
-              <MapPin className="h-4 w-4 text-[#facc15] shrink-0" />
+            <p className="text-xs font-bold text-white flex items-start gap-1.5">
+              <MapPin className="h-4 w-4 text-[#facc15] shrink-0 mt-0.5" />
               <span>{STORE_ADDRESS}</span>
             </p>
-            <p className="text-xs pl-5.5">Marsilac, São Paulo - SP</p>
             <div className="pt-1">
               <a
                 href={STORE_MAPS_URL}
@@ -1999,8 +2014,9 @@ function Index() {
 
       {/* ============================================================ */}
       {/* BARRA FLUTUANTE DE ACESSO RÁPIDO AO CARRINHO (MOBILE/DESKTOP)*/}
+      {/* Só aparece quando houver pelo menos 1 item adicionado        */}
       {/* ============================================================ */}
-      {!open && (
+      {!open && count > 0 && (
         <div className="fixed bottom-3 inset-x-3 sm:inset-x-auto sm:right-6 sm:bottom-6 z-40">
           <button
             type="button"

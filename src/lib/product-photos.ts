@@ -383,11 +383,14 @@ export function getProductPhoto(
   if (nameNorm.includes("red label") || (nameNorm.includes("johnnie walker") && nameNorm.includes("red"))) {
     return "/produtos/whisky-red-label-1l.jpg";
   }
-  if (nameNorm.includes("white horse") || nameNorm.includes("whith horse")) {
+  if (nameNorm.includes("white horse") || nameNorm.includes("whith horse") || nameNorm.includes("cavalo branco")) {
     return "/produtos/whisky-white-horse-1l.jpg";
   }
+  if (nameNorm.includes("passport") || nameNorm.includes("bells")) {
+    return "/produtos/whisky-red-label-1l.jpg";
+  }
 
-  // Linha Jack Daniel's
+  // Linha Jack Daniel's (inclui Combos Jack Daniel's)
   if (nameNorm.includes("jack daniel")) {
     if (fullNorm.includes("berry")) return "/produtos/whisky-jack-daniels-b-berry-1l.jpg";
     if (fullNorm.includes("fire")) return "/produtos/whisky-jack-daniels-fire-1l.jpg";
@@ -396,6 +399,59 @@ export function getProductPhoto(
     return "/produtos/whisky-jack-daniels-tradicional-1l.jpg";
   }
 
+  // Gin (Tanqueray, Beefeater, Eternity e Combos de Gin)
+  if (nameNorm.includes("tanqueray") || nameNorm.includes("beefeater") || nameNorm.includes("eternity") || nameNorm.includes("gin")) {
+    return "/produtos/gin-tanqueray-750ml.jpg";
+  }
+
+  // Vodka (Absolut, Smirnoff e Combos de Vodka)
+  if (nameNorm.includes("absolut") || nameNorm.includes("vodka") || nameNorm.includes("smirnoff")) {
+    return "/produtos/smirnoff-vodka-998ml.jpg";
+  }
+
+  // Energéticos (Red Bull, Bally, Vibe, Monster)
+  if (nameNorm.includes("red bull") || nameNorm.includes("redbull") || nameNorm.includes("bally") || nameNorm.includes("vibe")) {
+    return "/produtos/energetico-red-bull-250ml.jpg";
+  }
+  if (nameNorm.includes("monster")) {
+    return "/produtos/energetico-monster-473ml.jpg";
+  }
+
+  // Refrigerantes, Sucos & Águas
+  if (
+    nameNorm.includes("coca") ||
+    nameNorm.includes("guarana") ||
+    nameNorm.includes("fanta") ||
+    nameNorm.includes("sukita") ||
+    nameNorm.includes("dolly") ||
+    nameNorm.includes("campos") ||
+    nameNorm.includes("guaraviton") ||
+    nameNorm.includes("tonica") ||
+    nameNorm.includes("del valle") ||
+    nameNorm.includes("marata") ||
+    nameNorm.includes("suco")
+  ) {
+    return "/produtos/coca-cola-2l.jpg";
+  }
+
+  // Bebidas Prontas, Ice, Beats, Vinhos, Cachaças & Outros (padrão escuro Adega Elétrica)
+  if (nameNorm.includes("beats") || nameNorm.includes("ice") || nameNorm.includes("mansao maromba")) {
+    return "/produtos/heineken-long-neck-330ml.jpg";
+  }
+  if (
+    nameNorm.includes("vinho") ||
+    nameNorm.includes("cachaca") ||
+    nameNorm.includes("velho barreiro") ||
+    nameNorm.includes("51") ||
+    nameNorm.includes("xarope") ||
+    nameNorm.includes("gaseguinhas") ||
+    nameNorm.includes("busca brisa") ||
+    nameNorm.includes("brisa magica") ||
+    nameNorm.includes("drink ball")
+  ) {
+    return "/produtos/whisky-red-label-1l.jpg";
+  }
+
   // 5. Se não houver foto local personalizada, mantém a URL remota ou fallback
-  return currentUrl || fallbackUrl || null;
+  return currentUrl || fallbackUrl || "/produtos/whisky-red-label-1l.jpg";
 }

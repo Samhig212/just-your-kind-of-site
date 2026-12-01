@@ -2,11 +2,16 @@ import type { DeliveryInfo } from "./store-rules";
 
 export const WHATSAPP_PHONE = "5511933751995";
 export const WHATSAPP_DISPLAY = "(11) 93375-1995";
+export const PIX_KEY = "11933751995";
+export const PIX_KEY_DISPLAY = "(11) 93375-1995";
+export const PIX_MERCHANT_NAME = "WILLIAN ADEGA ELETRICA";
+export const PIX_MERCHANT_CITY = "SAO PAULO";
 export const INSTAGRAM_URL = "https://www.instagram.com/adega_eletrica?utm_source=ig_web_button_share_sheet&psln=ZDNlZDc0MzIxNw==";
 export const INSTAGRAM_HANDLE = "@adega_eletrica";
-export const STORE_ADDRESS = "Rua Coleirinha 65A";
+export const STORE_ADDRESS = "R. Coleirinha, 65a - Colônia (Zona Sul), São Paulo - SP, 04895-260, Brasil";
+export const STORE_HOURS = "09:00 - 22:00";
 export const STORE_MAPS_URL =
-  "https://www.google.com/maps/place/Marsilac,+S%C3%A3o+Paulo+-+SP,+04895-260/@-23.8672385,-46.7136089,17z/data=!3m1!4b1!4m6!3m5!1s0x94ce364c84048843:0x2493e684528724f3!8m2!3d-23.8677123!4d-46.7109133!16s%2Fg%2F1tfgkycn?entry=ttu&g_ep=EgoyMDI2MTEwNC4wIKXMDSoASAFQAw%3D%3D";
+  "https://www.google.com/maps/place/R.+Coleirinha,+65a+-+Col%C3%B4nia+(Zona+Sul),+S%C3%A3o+Paulo+-+SP,+04895-260";
 
 export type CustomerSession = {
   isLoggedIn: boolean;
