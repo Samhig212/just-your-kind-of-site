@@ -1243,15 +1243,17 @@ function Index() {
                 <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(14,165,233,0.22)_0%,rgba(250,204,21,0.08)_42%,transparent_72%)]" />
                 <ElectricLogoStorm />
 
-                {/* Emblema Oficial da Adega Elétrica perfeitamente circular sem borda preta */}
+                {/* Emblema Oficial da Adega Elétrica com aro dourado metálico 360° perfeito */}
                 <div className="relative z-10 mb-14 flex flex-col items-center">
-                  <div className="relative h-48 w-48 sm:h-60 sm:w-60 rounded-full overflow-hidden shadow-[0_0_65px_rgba(14,165,233,0.45),0_0_30px_rgba(250,204,21,0.35)]">
-                    <img
-                      src="/logo-adega-eletrica.jpg"
-                      alt="Logo Oficial Willian Adega Elétrica"
-                      loading="eager"
-                      className="h-full w-full object-cover object-[50%_54%] scale-[1.13] transition-transform duration-700 hover:scale-[1.17]"
-                    />
+                  <div className="relative rounded-full p-[6px] bg-gradient-to-tr from-[#b45309] via-[#facc15] to-[#fef08a] shadow-[0_0_70px_rgba(14,165,233,0.5),0_0_32px_rgba(250,204,21,0.45)]">
+                    <div className="relative h-48 w-48 sm:h-60 sm:w-60 rounded-full overflow-hidden bg-black ring-2 ring-black/90">
+                      <img
+                        src="/logo-adega-eletrica.jpg"
+                        alt="Logo Oficial Willian Adega Elétrica"
+                        loading="eager"
+                        className="h-full w-full object-cover object-[50%_54%] scale-[1.24] transition-transform duration-700 hover:scale-[1.28]"
+                      />
+                    </div>
                   </div>
                 </div>
 
