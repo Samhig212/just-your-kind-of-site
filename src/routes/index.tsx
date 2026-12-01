@@ -535,16 +535,16 @@ function Index() {
       if (!found) {
         if (idx === 0) {
           found = products.find((p) => p.name.toLowerCase().includes("chivas")) ||
-                  products.find((p) => p.category.toLowerCase().includes("whisky"));
+            products.find((p) => p.category.toLowerCase().includes("whisky"));
         } else if (idx === 1) {
           found = products.find((p) => p.name.toLowerCase().includes("skol")) ||
-                  products.find((p) => p.name.toLowerCase().includes("cerveja") || p.category.toLowerCase().includes("cerveja"));
+            products.find((p) => p.name.toLowerCase().includes("cerveja") || p.category.toLowerCase().includes("cerveja"));
         } else if (idx === 2) {
           found = products.find((p) => p.name.toLowerCase().includes("red label")) ||
-                  products.find((p) => p.name.toLowerCase().includes("itaipava") || p.name.toLowerCase().includes("heineken"));
+            products.find((p) => p.name.toLowerCase().includes("itaipava") || p.name.toLowerCase().includes("heineken"));
         } else {
           found = products.find((p) => p.name.toLowerCase().includes("jack daniel")) ||
-                  products.find((p) => p.name.toLowerCase().includes("energetico") || p.name.toLowerCase().includes("red bull"));
+            products.find((p) => p.name.toLowerCase().includes("energetico") || p.name.toLowerCase().includes("red bull"));
         }
       }
 
@@ -777,11 +777,10 @@ function Index() {
         type="button"
         aria-label="Abrir carrinho"
         onClick={handleOpenCart}
-        className={`relative flex items-center gap-2 rounded-2xl border px-2.5 sm:px-3.5 h-10 sm:h-11 shadow-sm backdrop-blur-md transition-all duration-300 cursor-pointer ${
-          count > 0
+        className={`relative flex items-center gap-2 rounded-2xl border px-2.5 sm:px-3.5 h-10 sm:h-11 shadow-sm backdrop-blur-md transition-all duration-300 cursor-pointer ${count > 0
             ? "border-[#facc15]/60 bg-[#facc15]/15 text-[#facc15] hover:bg-[#facc15]/25"
             : "border-white/10 bg-[#161a24]/90 text-white hover:border-[#facc15]/70 hover:text-[#facc15]"
-        }`}
+          }`}
       >
         <div className="relative">
           <ShoppingCart className="h-5 w-5" />
@@ -1244,17 +1243,15 @@ function Index() {
                 <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(14,165,233,0.22)_0%,rgba(250,204,21,0.08)_42%,transparent_72%)]" />
                 <ElectricLogoStorm />
 
-                {/* Emblema Oficial da Adega Elétrica com acabamento premium */}
+                {/* Emblema Oficial da Adega Elétrica perfeitamente circular sem borda preta */}
                 <div className="relative z-10 mb-14 flex flex-col items-center">
-                  <div className="relative rounded-full p-[3px] bg-gradient-to-b from-[#fde047] via-[#facc15] to-[#ca8a04] shadow-[0_0_65px_rgba(14,165,233,0.45),0_0_30px_rgba(250,204,21,0.3)]">
-                    <div className="h-44 w-44 sm:h-56 sm:w-56 rounded-full overflow-hidden bg-black ring-1 ring-white/20">
-                      <img
-                        src="/logo-adega-eletrica.jpg"
-                        alt="Logo Oficial Willian Adega Elétrica"
-                        loading="eager"
-                        className="h-full w-full object-cover scale-[1.03] transition-transform duration-700 hover:scale-108"
-                      />
-                    </div>
+                  <div className="relative h-48 w-48 sm:h-60 sm:w-60 rounded-full overflow-hidden shadow-[0_0_65px_rgba(14,165,233,0.45),0_0_30px_rgba(250,204,21,0.35)]">
+                    <img
+                      src="/logo-adega-eletrica.jpg"
+                      alt="Logo Oficial Willian Adega Elétrica"
+                      loading="eager"
+                      className="h-full w-full object-cover object-[50%_54%] scale-[1.13] transition-transform duration-700 hover:scale-[1.17]"
+                    />
                   </div>
                 </div>
 
@@ -1514,11 +1511,10 @@ function Index() {
                 key={name}
                 type="button"
                 onClick={() => setCat(name)}
-                className={`shrink-0 flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
-                  cat === name
+                className={`shrink-0 flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider transition-all duration-200 cursor-pointer ${cat === name
                     ? "border-[#facc15] bg-[#facc15] text-[#090b10] shadow-[0_2px_15px_rgba(250,204,21,0.3)] font-black"
                     : "border-white/10 bg-[#0e121b] text-[#94a3b8] hover:text-white hover:border-white/20"
-                }`}
+                  }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{name}</span>
@@ -1609,9 +1605,8 @@ function Index() {
                 return (
                   <div
                     key={p.id}
-                    className={`group relative flex flex-col justify-between rounded-2xl border bg-[#0e121b]/95 p-3.5 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-[#facc15]/70 hover:shadow-[0_8px_25px_rgba(0,0,0,0.5)] ${
-                      isOutOfStock ? "border-white/5 opacity-60" : "border-white/10"
-                    }`}
+                    className={`group relative flex flex-col justify-between rounded-2xl border bg-[#0e121b]/95 p-3.5 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-[#facc15]/70 hover:shadow-[0_8px_25px_rgba(0,0,0,0.5)] ${isOutOfStock ? "border-white/5 opacity-60" : "border-white/10"
+                      }`}
                   >
                     {isOutOfStock && (
                       <span className="absolute right-2.5 top-2.5 z-10 rounded-md bg-rose-600/90 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
@@ -1626,9 +1621,8 @@ function Index() {
                         name={p.name}
                         description={p.description}
                         objectFit="contain"
-                        className={`h-full w-full object-contain transition-transform duration-500 group-hover:scale-105 ${
-                          isOutOfStock ? "grayscale" : ""
-                        }`}
+                        className={`h-full w-full object-contain transition-transform duration-500 group-hover:scale-105 ${isOutOfStock ? "grayscale" : ""
+                          }`}
                       />
                     </div>
 
@@ -2005,17 +1999,15 @@ function Index() {
             type="button"
             onClick={handleOpenCart}
             aria-label="Abrir carrinho de compras"
-            className={`w-full sm:w-auto flex items-center justify-between sm:justify-center gap-3 rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 font-display shadow-2xl transition-all duration-300 cursor-pointer active:scale-95 ${
-              count > 0
+            className={`w-full sm:w-auto flex items-center justify-between sm:justify-center gap-3 rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 font-display shadow-2xl transition-all duration-300 cursor-pointer active:scale-95 ${count > 0
                 ? "bg-[#facc15] text-[#090b10] shadow-[0_8px_30px_rgba(250,204,21,0.4)] hover:bg-amber-300"
                 : "border border-white/15 bg-[#0e121b]/95 text-white backdrop-blur-xl hover:border-[#facc15]/60"
-            }`}
+              }`}
           >
             <div className="flex items-center gap-2.5">
               <span
-                className={`relative grid h-8 w-8 place-items-center rounded-xl ${
-                  count > 0 ? "bg-[#090b10]/15 text-[#090b10]" : "bg-[#facc15]/15 text-[#facc15]"
-                }`}
+                className={`relative grid h-8 w-8 place-items-center rounded-xl ${count > 0 ? "bg-[#090b10]/15 text-[#090b10]" : "bg-[#facc15]/15 text-[#facc15]"
+                  }`}
               >
                 <ShoppingCart className="h-4 w-4" />
                 {count > 0 && (
@@ -2029,18 +2021,16 @@ function Index() {
                   {count > 0 ? `Ver Carrinho (${count})` : "Meu Carrinho"}
                 </span>
                 <span
-                  className={`block text-[11px] font-bold ${
-                    count > 0 ? "text-[#090b10]/80" : "text-[#94a3b8]"
-                  }`}
+                  className={`block text-[11px] font-bold ${count > 0 ? "text-[#090b10]/80" : "text-[#94a3b8]"
+                    }`}
                 >
                   {count > 0 ? `Subtotal: ${brl(total)}` : "Toque para abrir"}
                 </span>
               </div>
             </div>
             <span
-              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black ${
-                count > 0 ? "bg-[#090b10] text-[#facc15]" : "bg-white/10 text-white"
-              }`}
+              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black ${count > 0 ? "bg-[#090b10] text-[#facc15]" : "bg-white/10 text-white"
+                }`}
             >
               {count > 0 ? brl(total) : "Abrir"}
               <ArrowRight className="h-3.5 w-3.5" />
