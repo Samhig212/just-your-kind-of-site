@@ -1771,22 +1771,22 @@ function EntrarPage() {
                     </div>
                   </div>
 
-                  {/* Actions: Finalizar Pedido com Aviso Automático no WhatsApp e QR Code PIX */}
+                  {/* Actions: Se PIX, exibe o QR Code primeiro e depois o cliente envia a comanda/comprovante no WhatsApp */}
                   <div className="space-y-3">
                     <Button
                       disabled={submitting}
-                      onClick={() => handleFinalize(true)}
+                      onClick={() => handleFinalize(profile.paymentMethod !== "Pix")}
                       className="h-14 w-full rounded-2xl bg-electric text-sm sm:text-base font-extrabold text-primary-foreground shadow-glow disabled:opacity-50"
                     >
                       {submitting
                         ? "Finalizando pedido..."
                         : profile.paymentMethod === "Pix"
-                          ? "Finalizar Pedido, Gerar QR Code PIX e Avisar WhatsApp"
+                          ? "Finalizar Pedido e Gerar QR Code PIX"
                           : "Finalizar Pedido e Avisar no WhatsApp da Loja"}
                     </Button>
                     <p className="text-center text-[11px] text-muted-foreground">
                       {profile.paymentMethod === "Pix"
-                        ? "O QR Code PIX aparecerá na tela seguinte e o WhatsApp da loja abrirá para você enviar o comprovante."
+                        ? "Primeiro vamos mostrar o QR Code e a Chave PIX para você pagar. Depois, basta clicar no botão para enviar a comanda e o comprovante no WhatsApp."
                         : "Seu pedido será registrado no sistema e uma mensagem de aviso será aberta automaticamente no WhatsApp da loja."}
                     </p>
                   </div>

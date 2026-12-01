@@ -71,7 +71,6 @@ import { AuthGateModal } from "@/components/auth-gate-modal";
 import { AccountModal } from "@/components/account-modal";
 import { FloatingSocialButtons } from "@/components/floating-social-buttons";
 import { BentoGrid } from "@/components/bento-grid";
-import { PromotionsManagerModal } from "@/components/promotions-manager-modal";
 import { getSitePromotions } from "@/lib/promotions";
 
 const productsQueryOptions = queryOptions({
@@ -502,7 +501,6 @@ function Index() {
   };
 
   const [promosConfig, setPromosConfig] = useState(() => getSitePromotions());
-  const [promotionsModalOpen, setPromotionsModalOpen] = useState(false);
 
   useEffect(() => {
     const handlePromosUpdate = () => {
@@ -1241,29 +1239,76 @@ function Index() {
             <div className="relative">
               <div className="absolute -inset-4 rounded-[2.5rem] bg-electric opacity-25 blur-3xl" />
               <div className="relative aspect-square w-full rounded-3xl overflow-hidden border border-white/15 bg-gradient-to-b from-[#0e1320] via-[#090c14] to-[#06080d] shadow-glow flex flex-col items-center justify-center p-6 sm:p-8">
-                {/* Efeito de raios / brilho radial atrás do logo */}
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.22)_0%,rgba(250,204,21,0.12)_42%,transparent_72%)]" />
+                {/* Efeito de raios elétricos animados em movimento */}
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.28)_0%,rgba(250,204,21,0.12)_45%,transparent_72%)] animate-pulse" />
+                <svg
+                  viewBox="0 0 300 300"
+                  className="pointer-events-none absolute inset-0 h-full w-full opacity-70 animate-[spin_14s_linear_infinite]"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <filter id="electricGlow">
+                      <feGaussianBlur stdDeviation="2.5" result="blur" />
+                      <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                  </defs>
+                  <path
+                    d="M150 18 L142 52 L160 56 L146 92"
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    filter="url(#electricGlow)"
+                  />
+                  <path
+                    d="M275 135 L240 128 L236 146 L202 138"
+                    fill="none"
+                    stroke="#facc15"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    filter="url(#electricGlow)"
+                  />
+                  <path
+                    d="M25 165 L62 158 L58 176 L94 168"
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    filter="url(#electricGlow)"
+                  />
+                  <path
+                    d="M65 55 L92 78 L80 90 L108 110"
+                    fill="none"
+                    stroke="#60a5fa"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    filter="url(#electricGlow)"
+                  />
+                  <path
+                    d="M235 60 L208 82 L220 94 L192 114"
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    filter="url(#electricGlow)"
+                  />
+                </svg>
 
-                {/* Emblema Oficial Circular da Adega Elétrica */}
+                {/* Emblema Oficial da Adega Elétrica com anel elétrico pulsante */}
                 <div className="relative z-10 mb-14 flex flex-col items-center">
-                  <div className="relative grid h-40 w-40 sm:h-52 sm:w-52 place-items-center rounded-full border-4 border-[#facc15] bg-gradient-to-br from-[#0d1526] via-[#0a101d] to-[#060911] shadow-[0_0_50px_rgba(56,189,248,0.45),0_0_25px_rgba(250,204,21,0.35)]">
-                    <div className="absolute inset-2 rounded-full border border-sky-400/40 animate-pulse" />
-                    <span className="absolute top-3.5 sm:top-4 font-display text-[11px] sm:text-xs font-black uppercase tracking-[0.28em] text-[#facc15]">
-                      ADEGA
-                    </span>
-                    <span className="font-display text-7xl sm:text-8xl font-black text-white drop-shadow-[0_0_20px_rgba(56,189,248,0.85)] select-none">
-                      W
-                    </span>
-                    <span className="absolute bottom-3.5 sm:bottom-4 font-display text-[11px] sm:text-xs font-black uppercase tracking-[0.22em] text-[#facc15]">
-                      ELÉTRICA
-                    </span>
-                    <span className="absolute -right-1.5 -bottom-1.5 grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-full bg-[#facc15] text-[#090b10] shadow-[0_0_20px_rgba(250,204,21,0.7)] border-2 border-[#090b10]">
-                      <Zap className="h-5 w-5 sm:h-6 sm:w-6 fill-current" />
-                    </span>
+                  <div className="relative p-1.5 rounded-full bg-gradient-to-tr from-[#facc15] via-sky-400 to-[#facc15] shadow-[0_0_55px_rgba(56,189,248,0.55),0_0_25px_rgba(250,204,21,0.45)] animate-pulse">
+                    <div className="h-44 w-44 sm:h-56 sm:w-56 rounded-full overflow-hidden bg-black border-2 border-[#facc15]/80">
+                      <img
+                        src="/logo-adega-eletrica.jpg"
+                        alt="Logo Oficial Willian Adega Elétrica"
+                        loading="eager"
+                        className="h-full w-full object-cover scale-105 transition-transform duration-700 hover:scale-110"
+                      />
+                    </div>
                   </div>
-                  <p className="mt-4 font-display text-sm sm:text-base font-black uppercase tracking-[0.2em] text-white">
-                    WILLIAN <span className="text-[#facc15]">ADEGA ELÉTRICA</span>
-                  </p>
                 </div>
 
                 {/* Card Flutuante de Status */}
@@ -1363,15 +1408,6 @@ function Index() {
                   <Flame className="h-4 w-4 text-rose-500" />
                   Preços Imbatíveis
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setPromotionsModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1 text-xs font-bold text-[#94a3b8] hover:text-[#facc15] transition"
-                  title="Alterar produtos em destaque nesta seção de ofertas"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-[#facc15]" />
-                  Alterar Ofertas
-                </button>
               </div>
               <h2 className="mt-3 font-display text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">
                 🔥 OFERTAS QUE NÃO DÃO PRA PERDER
@@ -2083,11 +2119,6 @@ function Index() {
         open={accountModalOpen}
         onClose={() => setAccountModalOpen(false)}
         onSignOut={handleSignOut}
-      />
-      <PromotionsManagerModal
-        open={promotionsModalOpen}
-        onOpenChange={setPromotionsModalOpen}
-        products={products}
       />
       <FloatingSocialButtons />
     </div>
