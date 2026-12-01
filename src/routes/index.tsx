@@ -70,6 +70,7 @@ import { AgeGateModal } from "@/components/age-gate-modal";
 import { AuthGateModal } from "@/components/auth-gate-modal";
 import { AccountModal } from "@/components/account-modal";
 import { FloatingSocialButtons } from "@/components/floating-social-buttons";
+import { ElectricLogoStorm } from "@/components/electric-logo-storm";
 import { BentoGrid } from "@/components/bento-grid";
 import { getSitePromotions } from "@/lib/promotions";
 
@@ -1239,73 +1240,19 @@ function Index() {
             <div className="relative">
               <div className="absolute -inset-4 rounded-[2.5rem] bg-electric opacity-25 blur-3xl" />
               <div className="relative aspect-square w-full rounded-3xl overflow-hidden border border-white/15 bg-gradient-to-b from-[#0e1320] via-[#090c14] to-[#06080d] shadow-glow flex flex-col items-center justify-center p-6 sm:p-8">
-                {/* Efeito de raios elétricos animados em movimento */}
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.28)_0%,rgba(250,204,21,0.12)_45%,transparent_72%)] animate-pulse" />
-                <svg
-                  viewBox="0 0 300 300"
-                  className="pointer-events-none absolute inset-0 h-full w-full opacity-70 animate-[spin_14s_linear_infinite]"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <filter id="electricGlow">
-                      <feGaussianBlur stdDeviation="2.5" result="blur" />
-                      <feMerge>
-                        <feMergeNode in="blur" />
-                        <feMergeNode in="SourceGraphic" />
-                      </feMerge>
-                    </filter>
-                  </defs>
-                  <path
-                    d="M150 18 L142 52 L160 56 L146 92"
-                    fill="none"
-                    stroke="#38bdf8"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    filter="url(#electricGlow)"
-                  />
-                  <path
-                    d="M275 135 L240 128 L236 146 L202 138"
-                    fill="none"
-                    stroke="#facc15"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    filter="url(#electricGlow)"
-                  />
-                  <path
-                    d="M25 165 L62 158 L58 176 L94 168"
-                    fill="none"
-                    stroke="#38bdf8"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    filter="url(#electricGlow)"
-                  />
-                  <path
-                    d="M65 55 L92 78 L80 90 L108 110"
-                    fill="none"
-                    stroke="#60a5fa"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    filter="url(#electricGlow)"
-                  />
-                  <path
-                    d="M235 60 L208 82 L220 94 L192 114"
-                    fill="none"
-                    stroke="#38bdf8"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    filter="url(#electricGlow)"
-                  />
-                </svg>
+                {/* Tempestade Elétrica Profissional (Raios Fractais Caindo + Faíscas em Canvas) */}
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(14,165,233,0.22)_0%,rgba(250,204,21,0.08)_42%,transparent_72%)]" />
+                <ElectricLogoStorm />
 
-                {/* Emblema Oficial da Adega Elétrica com anel elétrico pulsante */}
+                {/* Emblema Oficial da Adega Elétrica com acabamento premium */}
                 <div className="relative z-10 mb-14 flex flex-col items-center">
-                  <div className="relative p-1.5 rounded-full bg-gradient-to-tr from-[#facc15] via-sky-400 to-[#facc15] shadow-[0_0_55px_rgba(56,189,248,0.55),0_0_25px_rgba(250,204,21,0.45)] animate-pulse">
-                    <div className="h-44 w-44 sm:h-56 sm:w-56 rounded-full overflow-hidden bg-black border-2 border-[#facc15]/80">
+                  <div className="relative rounded-full p-[3px] bg-gradient-to-b from-[#fde047] via-[#facc15] to-[#ca8a04] shadow-[0_0_65px_rgba(14,165,233,0.45),0_0_30px_rgba(250,204,21,0.3)]">
+                    <div className="h-44 w-44 sm:h-56 sm:w-56 rounded-full overflow-hidden bg-black ring-1 ring-white/20">
                       <img
                         src="/logo-adega-eletrica.jpg"
                         alt="Logo Oficial Willian Adega Elétrica"
                         loading="eager"
-                        className="h-full w-full object-cover scale-105 transition-transform duration-700 hover:scale-110"
+                        className="h-full w-full object-cover scale-[1.03] transition-transform duration-700 hover:scale-108"
                       />
                     </div>
                   </div>
