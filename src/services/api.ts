@@ -306,3 +306,48 @@ export async function getSugestoesParaCarrinho(produtoIds: number[]): Promise<Pr
   return request<ProdutoBackend[]>(`/api/sugestoes?produto_ids=${qs}`);
 }
 
+/**
+ * DELETE /api/produtos/<id>: Remove (desativa) um produto no MySQL
+ */
+export async function deleteProdutoBackend(produtoId: number): Promise<{ ok: boolean; id: number }> {
+  return request<{ ok: boolean; id: number }>(`/api/produtos/${produtoId}`, {
+    method: "DELETE",
+  });
+}
+
+export interface SessaoCaixaBackend {
+  id: number;
+  data_abertura: string;
+  data_fechamento?: string | null;
+  saldo_inicial: number;
+  saldo_final?: number | null;
+  status: "aberto" | "fechado";
+}
+
+/**
+ * GET /api/caixa/atual: Retorna a sessão de caixa aberta atualmente
+ */
+export async function getCaixaAtual(): Promise<{ aberto: boolean; sessao: SessaoCaixaBackend | null }> {
+  return request<{ aberto: boolean; sessao: SessaoCaixaBackend | null }>("/api/caixa/atual");
+}
+
+/**
+ * POST /api/caixa/abrir: Abre uma nova sessão de caixa
+ */
+export async function abrirCaixa(saldoInicial: number = 0): Promise<SessaoCaixaBackend> {
+  return request<SessaoCaixaBackend>("/api/caixa/abrir", {
+    method: "POST",
+    body: JSON.stringify({ saldo_inicial: saldoInicial }),
+  });
+}
+
+/**
+ * POST /api/caixa/fechar: Fecha a sessão de caixa atual
+ */
+export async function fecharCaixa(saldoFinal?: number): Promise<SessaoCaixaBackend> {
+  return request<SessaoCaixaBackend>("/api/caixa/fechar", {
+    method: "POST",
+    body: JSON.stringify(saldoFinal !== undefined ? { saldo_final: saldoFinal } : {}),
+  });
+}
+

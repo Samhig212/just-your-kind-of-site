@@ -33,7 +33,7 @@ def create_app():
     # Habilita CORS para permitir integração com o React (Vite / TanStack Start)
     CORS(
         app,
-        resources={r"/api/*": {"origins": "*"}},
+        resources={r"/*": {"origins": "*"}},
         supports_credentials=True,
         allow_headers=["Content-Type", "Authorization", "Accept", "X-Adega-Api-Key"],
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
@@ -48,6 +48,7 @@ def create_app():
     # =========================================================================
     # ENDPOINTS DE SAÚDE E DIAGNÓSTICO
     # =========================================================================
+    @app.route("/health", methods=["GET"])
     @app.route("/api/health", methods=["GET"])
     def health():
         try:
@@ -67,6 +68,7 @@ def create_app():
     # =========================================================================
     # 1. GET /api/produtos: LISTAGEM DE PRODUTOS ATIVOS
     # =========================================================================
+    @app.route("/produtos", methods=["GET"])
     @app.route("/api/produtos", methods=["GET"])
     def listar_produtos():
         try:
@@ -110,6 +112,7 @@ def create_app():
                 if sid in existentes:
                     db.session.add(ProdutoSugestao(produto_id=produto_id, sugestao_produto_id=sid))
 
+    @app.route("/produtos", methods=["POST"])
     @app.route("/api/produtos", methods=["POST"])
     @require_auth
     def criar_produto():
@@ -152,6 +155,7 @@ def create_app():
             db.session.rollback()
             return jsonify({"erro": "Falha ao cadastrar produto", "detalhes": str(e)}), 500
 
+    @app.route("/produtos/<int:produto_id>", methods=["PUT"])
     @app.route("/api/produtos/<int:produto_id>", methods=["PUT"])
     @require_auth
     def atualizar_produto(produto_id):
@@ -273,6 +277,7 @@ def create_app():
     # =========================================================================
     # 2. CLIENTES: GET (Busca/Autocomplete) e POST (Cadastro Rápido)
     # =========================================================================
+    @app.route("/clientes", methods=["GET"])
     @app.route("/api/clientes", methods=["GET"])
     @require_auth
     def listar_ou_buscar_clientes():
@@ -293,6 +298,7 @@ def create_app():
         except Exception as e:
             return jsonify({"erro": "Falha ao buscar clientes", "detalhes": str(e)}), 500
 
+    @app.route("/clientes", methods=["POST"])
     @app.route("/api/clientes", methods=["POST"])
     @require_auth
     def cadastrar_cliente():
@@ -334,6 +340,7 @@ def create_app():
     # =========================================================================
     # 3. POST /api/vendas: TRANSAÇÃO ATÔMICA ACID (COM BAIXA DE ESTOQUE)
     # =========================================================================
+    @app.route("/vendas", methods=["POST"])
     @app.route("/api/vendas", methods=["POST"])
     @require_auth
     def registrar_venda():
@@ -503,6 +510,7 @@ def create_app():
     # =========================================================================
     # ENDPOINTS ADICIONAIS: HISTÓRICO DE VENDAS DO DIA E SESSÕES DE CAIXA
     # =========================================================================
+    @app.route("/vendas", methods=["GET"])
     @app.route("/api/vendas", methods=["GET"])
     @require_auth
     def listar_vendas():
@@ -537,6 +545,88 @@ def create_app():
             db.session.add(sessao)
             db.session.commit()
             return jsonify(sessao.to_dict()), 201
+
+    @app.route("/produtos/<int:produto_id>", methods=["DELETE"])
+    @app.route("/api/produtos/<int:produto_id>", methods=["DELETE"])
+    @require_auth
+    def remover_produto(produto_id):
+        try:
+            produto = Produto.query.get(produto_id)
+            if not produto:
+                return jsonify({"erro": f"Produto ID {produto_id} não encontrado."}), 404
+            ProdutoSugestao.query.filter(
+                (ProdutoSugestao.produto_id == produto_id) |
+                (ProdutoSugestao.sugestao_produto_id == produto_id)
+            ).delete(synchronize_session=False)
+            produto.ativo = False
+            db.session.commit()
+            return jsonify({"ok": True, "id": produto_id}), 200
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({"erro": "Falha ao excluir produto", "detalhes": str(e)}), 500
+
+    @app.route("/caixa/atual", methods=["GET"])
+    @app.route("/api/caixa/atual", methods=["GET"])
+    @require_auth
+    def caixa_atual():
+        try:
+            sessao = (
+                SessaoCaixa.query
+                .filter_by(status="aberto")
+                .order_by(SessaoCaixa.id.desc())
+                .first()
+            )
+            if not sessao:
+                return jsonify({"aberto": False, "sessao": None}), 200
+            return jsonify({"aberto": True, "sessao": sessao.to_dict()}), 200
+        except Exception as e:
+            return jsonify({"erro": "Falha ao consultar caixa atual", "detalhes": str(e)}), 500
+
+    @app.route("/caixa/abrir", methods=["POST"])
+    @app.route("/api/caixa/abrir", methods=["POST"])
+    @require_auth
+    def abrir_caixa():
+        try:
+            aberta = SessaoCaixa.query.filter_by(status="aberto").first()
+            if aberta:
+                return jsonify({"erro": "Já existe uma sessão de caixa aberta.", "sessao": aberta.to_dict()}), 409
+            dados = request.get_json() or {}
+            saldo_inicial = Decimal(str(dados.get("saldo_inicial", 0)))
+            sessao = SessaoCaixa(
+                saldo_inicial=saldo_inicial,
+                status="aberto",
+                data_abertura=datetime.utcnow()
+            )
+            db.session.add(sessao)
+            db.session.commit()
+            return jsonify(sessao.to_dict()), 201
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({"erro": "Falha ao abrir caixa", "detalhes": str(e)}), 500
+
+    @app.route("/caixa/fechar", methods=["POST"])
+    @app.route("/api/caixa/fechar", methods=["POST"])
+    @require_auth
+    def fechar_caixa():
+        try:
+            sessao = (
+                SessaoCaixa.query
+                .filter_by(status="aberto")
+                .order_by(SessaoCaixa.id.desc())
+                .first()
+            )
+            if not sessao:
+                return jsonify({"erro": "Nenhuma sessão de caixa aberta no momento."}), 404
+            dados = request.get_json() or {}
+            if "saldo_final" in dados and dados["saldo_final"] is not None:
+                sessao.saldo_final = Decimal(str(dados["saldo_final"]))
+            sessao.status = "fechado"
+            sessao.data_fechamento = datetime.utcnow()
+            db.session.commit()
+            return jsonify(sessao.to_dict()), 200
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({"erro": "Falha ao fechar caixa", "detalhes": str(e)}), 500
 
     return app
 

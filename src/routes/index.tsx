@@ -73,10 +73,31 @@ import { FloatingSocialButtons } from "@/components/floating-social-buttons";
 import { ElectricLogoStorm } from "@/components/electric-logo-storm";
 import { BentoGrid } from "@/components/bento-grid";
 import { getSitePromotions } from "@/lib/promotions";
+import { getProdutos } from "@/services/api";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
-  queryFn: () => listProducts(),
+  queryFn: async () => {
+    try {
+      const mysqlProducts = await getProdutos();
+      if (Array.isArray(mysqlProducts) && mysqlProducts.length > 0) {
+        return mysqlProducts.map((p) => ({
+          id: String(p.id),
+          name: p.nome || p.name || "",
+          description: p.descricao || p.description || "",
+          price: Number(p.preco_venda ?? p.price ?? 0),
+          category: p.categoria || p.category || "Geral",
+          sort_order: Number(p.id) || 0,
+          image_path: null,
+          image_url: p.imagem_url || p.image_url || null,
+          stock_quantity: Number(p.estoque_atual ?? p.stock_quantity ?? 10),
+        }));
+      }
+    } catch {
+      // Fallback caso o servidor Flask local não esteja em execução
+    }
+    return listProducts();
+  },
   staleTime: 30000,
   refetchInterval: 60000,
 });

@@ -34,7 +34,7 @@ class Produto(db.Model):
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     nome = db.Column(db.String(150), nullable=False)
-    categoria = db.Column(db.String(50), nullable=True)
+    categoria = db.Column(db.String(80), nullable=True)
     preco_venda = db.Column(db.Numeric(10, 2), nullable=False)
     custo_compra = db.Column(db.Numeric(10, 2), nullable=True)
     estoque_atual = db.Column(db.Integer, nullable=False, default=0)
@@ -104,6 +104,9 @@ class Venda(db.Model):
     subtotal = db.Column(db.Numeric(10, 2), nullable=False)
     taxa_entrega = db.Column(db.Numeric(10, 2), default=0.00)
     valor_total = db.Column(db.Numeric(10, 2), nullable=False)
+    endereco_entrega = db.Column(db.String(255), nullable=True)
+    observacoes = db.Column(db.String(255), nullable=True)
+    request_key = db.Column(db.String(64), unique=True, nullable=True)
     data_venda = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     cliente = db.relationship("Cliente", back_populates="vendas")
@@ -120,6 +123,8 @@ class Venda(db.Model):
             "subtotal": float(self.subtotal) if self.subtotal is not None else 0.0,
             "taxa_entrega": float(self.taxa_entrega) if self.taxa_entrega is not None else 0.0,
             "valor_total": float(self.valor_total) if self.valor_total is not None else 0.0,
+            "endereco_entrega": self.endereco_entrega or "",
+            "observacoes": self.observacoes or "",
             "data_venda": self.data_venda.isoformat() if self.data_venda else None,
         }
         if include_itens:
@@ -161,6 +166,7 @@ class SessaoCaixa(db.Model):
     data_abertura = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     data_fechamento = db.Column(db.DateTime, nullable=True)
     saldo_inicial = db.Column(db.Numeric(10, 2), default=0.00)
+    saldo_final = db.Column(db.Numeric(10, 2), nullable=True)
     status = db.Column(db.String(20), default="aberto")  # 'aberto', 'fechado'
 
     def to_dict(self):
@@ -169,6 +175,7 @@ class SessaoCaixa(db.Model):
             "data_abertura": self.data_abertura.isoformat() if self.data_abertura else None,
             "data_fechamento": self.data_fechamento.isoformat() if self.data_fechamento else None,
             "saldo_inicial": float(self.saldo_inicial) if self.saldo_inicial is not None else 0.0,
+            "saldo_final": float(self.saldo_final) if self.saldo_final is not None else None,
             "status": self.status,
         }
 
