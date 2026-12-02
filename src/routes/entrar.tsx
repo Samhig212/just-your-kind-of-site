@@ -225,48 +225,64 @@ function EntrarPage() {
       }
     }
 
-    type AuthUserLike = { email?: string | null; user_metadata?: Record<string, unknown> } | null | undefined;
-    const syncUser = (user: AuthUserLike) => {
-      const email = user?.email ?? null;
-      setUserEmail(email);
-      if (user) {
-        const meta = user.user_metadata || {};
-        const saved = getSavedCustomer();
-        const merged: CustomerProfile = {
-          ...saved,
-          email: email ?? saved.email,
-          name: saved.name || (meta["full_name"] as string) || (meta["name"] as string) || (email ? email.split("@")[0] ?? "" : ""),
-          phone: saved.phone || (meta["phone"] as string) || "",
-          cep: saved.cep || (meta["cep"] as string) || "",
-          street: saved.street || (meta["street"] as string) || "",
-          number: saved.number || (meta["number"] as string) || "",
-          complement: saved.complement || (meta["complement"] as string) || "",
-          neighborhood: saved.neighborhood || (meta["neighborhood"] as string) || "",
-          city: saved.city || (meta["city"] as string) || "São Paulo",
-          reference: saved.reference || (meta["reference"] as string) || "",
-        };
-        setProfileState(merged);
-        saveCustomer(merged);
-        saveCustomerSession({
-          isLoggedIn: true,
-          email: merged.email,
-          name: merged.name,
-          phone: merged.phone,
+    let active = true;
+    type AuthUserLike = { id?: string; email?: string | null; user_metadata?: Record<string, unknown> } | null | undefined;
+    const syncUser = async (user: AuthUserLike) => {
+      if (!user?.id || !user?.email) return;
+      try {
+        // Isolamento total: login de admin NUNCA pode se vincular ao checkout de cliente
+        const { data: isAdmin } = await supabase.rpc("has_role", {
+          _user_id: user.id,
+          _role: "admin",
         });
-        // Quando o cliente já estiver logado e identificado, pula direto para a etapa 2 (Modo de entrega)
-        if (merged.name.trim() && merged.phone.replace(/\D/g, "").length >= 8) {
-          setCurrentStep((curr) => (curr === 0 ? 1 : curr));
-        }
+        if (!active || isAdmin) return;
+      } catch {
+        return;
+      }
+
+      const email = user.email;
+      setUserEmail(email);
+      const meta = user.user_metadata || {};
+      const saved = getSavedCustomer();
+      const merged: CustomerProfile = {
+        ...saved,
+        email: email ?? saved.email,
+        name: saved.name || (meta["full_name"] as string) || (meta["name"] as string) || (email ? email.split("@")[0] ?? "" : ""),
+        phone: saved.phone || (meta["phone"] as string) || "",
+        cep: saved.cep || (meta["cep"] as string) || "",
+        street: saved.street || (meta["street"] as string) || "",
+        number: saved.number || (meta["number"] as string) || "",
+        complement: saved.complement || (meta["complement"] as string) || "",
+        neighborhood: saved.neighborhood || (meta["neighborhood"] as string) || "",
+        city: saved.city || (meta["city"] as string) || "São Paulo",
+        reference: saved.reference || (meta["reference"] as string) || "",
+      };
+      setProfileState(merged);
+      saveCustomer(merged);
+      saveCustomerSession({
+        isLoggedIn: true,
+        email: merged.email,
+        name: merged.name,
+        phone: merged.phone,
+      });
+      // Quando o cliente já estiver logado e identificado, pula direto para a etapa 2 (Modo de entrega)
+      if (merged.name.trim() && merged.phone.replace(/\D/g, "").length >= 8) {
+        setCurrentStep((curr) => (curr === 0 ? 1 : curr));
       }
     };
 
-    supabase.auth.getUser().then(({ data }) => syncUser(data.user));
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      syncUser(s?.user);
+    supabase.auth.getUser().then(({ data }) => {
+      void syncUser(data.user);
     });
 
-    return () => sub.subscription.unsubscribe();
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      void syncUser(s?.user);
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   const updateProfile = (data: Partial<CustomerProfile>) => {

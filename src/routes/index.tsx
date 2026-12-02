@@ -323,21 +323,30 @@ function Index() {
   };
 
   useEffect(() => {
+    let active = true;
     const session = getCustomerSession();
     if (session?.email) {
       setUserEmail(session.email);
       setUserName(session.name);
     }
 
-    supabase.auth.getUser().then(({ data }) => {
-      const u = data.user;
-      if (u?.email) {
+    const syncNonAdminCustomer = async (u: { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | null | undefined) => {
+      if (!u?.id || !u?.email) return;
+      try {
+        // Isolamento total: login de admin NUNCA pode se vincular ou sobrescrever o login do site principal
+        const { data: isAdmin } = await supabase.rpc("has_role", {
+          _user_id: u.id,
+          _role: "admin",
+        });
+        if (!active || isAdmin) return;
+
         setUserEmail(u.email);
         const meta = (u.user_metadata || {}) as Record<string, unknown>;
+        const currentSession = getCustomerSession();
         const name: string =
           (meta["full_name"] as string | undefined) ||
           (meta["name"] as string | undefined) ||
-          session?.name ||
+          currentSession?.name ||
           (u.email.split("@")[0] ?? "");
         setUserName(name);
         saveCustomerSession({
@@ -345,25 +354,17 @@ function Index() {
           name,
           isLoggedIn: true,
         });
+      } catch {
+        // Ignora falhas transitórias de rede na verificação de role
       }
+    };
+
+    supabase.auth.getUser().then(({ data }) => {
+      void syncNonAdminCustomer(data.user);
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      const u = s?.user;
-      if (u?.email) {
-        setUserEmail(u.email);
-        const meta = (u.user_metadata || {}) as Record<string, unknown>;
-        const name: string =
-          (meta["full_name"] as string | undefined) ||
-          (meta["name"] as string | undefined) ||
-          (u.email.split("@")[0] ?? "");
-        setUserName(name);
-        saveCustomerSession({
-          email: u.email,
-          name,
-          isLoggedIn: true,
-        });
-      }
+      void syncNonAdminCustomer(s?.user);
     });
 
     const handleAuthEvent = () => {
@@ -379,6 +380,7 @@ function Index() {
     window.addEventListener("customer-auth-updated", handleAuthEvent);
 
     return () => {
+      active = false;
       sub.subscription.unsubscribe();
       window.removeEventListener("customer-auth-updated", handleAuthEvent);
     };
