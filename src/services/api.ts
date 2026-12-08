@@ -119,15 +119,34 @@ export interface RelatorioMensalCliente {
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
-  const metaEnv = import.meta.env as Record<string, string | undefined>;
-  const apiKey = metaEnv["VITE_ADEGA_API_KEY"] || "adega_sec_2026_eletrica_master_key";
+  const isPublicEndpoint =
+    endpoint.startsWith("/api/produtos") && (!options.method || options.method === "GET") ||
+    endpoint.startsWith("/api/sugestoes") ||
+    endpoint.startsWith("/api/health");
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json",
-    "X-Adega-Api-Key": apiKey,
     ...((options.headers as Record<string, string>) || {}),
   };
+
+  // Somente envia credenciais em rotas administrativas (nunca expõe chave fixa no código do cliente)
+  if (!isPublicEndpoint) {
+    const metaEnv = import.meta.env as Record<string, string | undefined>;
+    const apiKey = metaEnv["VITE_ADEGA_API_KEY"];
+    if (apiKey) {
+      headers["X-Adega-Api-Key"] = apiKey;
+    }
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase.auth.getSession();
+      if (data?.session?.access_token) {
+        headers["Authorization"] = `Bearer ${data.session.access_token}`;
+      }
+    } catch {
+      // Ignora se não houver sessão ativa
+    }
+  }
 
   try {
     const res = await fetch(url, { ...options, headers });
