@@ -109,6 +109,7 @@ const shippingRatesQueryOptions = queryOptions({
 });
 
 export const Route = createFileRoute("/entrar")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Finalizar Pedido — Willian Adega Elétrica" },

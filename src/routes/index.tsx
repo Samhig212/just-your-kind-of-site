@@ -145,6 +145,7 @@ const shippingRatesQueryOptions = queryOptions({
 });
 
 export const Route = createFileRoute("/")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Willian Adega Elétrica — Sede de quê? A gente resolve agora." },
@@ -254,7 +255,7 @@ const VISUAL_CATEGORIES = [
 
 function Index() {
   const navigate = useNavigate();
-  const { data: products } = useSuspenseQuery(productsQueryOptions);
+  const { data: products = FALLBACK_CATALOG_PRODUCTS } = useQuery(productsQueryOptions);
   const { data: shippingRates = DEFAULT_SHIPPING_RATES } = useQuery(shippingRatesQueryOptions);
   const [cat, setCat] = useState<string | "Todos">("Todos");
   const [cart, setCart] = useState<Record<string, number>>(() => getSavedCart());
