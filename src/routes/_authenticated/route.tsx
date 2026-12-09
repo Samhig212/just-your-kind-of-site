@@ -127,17 +127,24 @@ function AuthenticatedGuardLayout() {
 
     verifyAdminAccess();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === "SIGNED_OUT" || !session) {
-        if (active) {
-          navigate({ to: "/auth", replace: true });
+    let subscription: { unsubscribe: () => void } | null = null;
+    try {
+      const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+        if (hasLocalAdminSession()) return;
+        if (event === "SIGNED_OUT" || !session) {
+          if (active) {
+            navigate({ to: "/auth", replace: true });
+          }
         }
-      }
-    });
+      });
+      subscription = data.subscription;
+    } catch {
+      // Modo offline sem listener Supabase
+    }
 
     return () => {
       active = false;
-      subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
   }, [navigate]);
 
