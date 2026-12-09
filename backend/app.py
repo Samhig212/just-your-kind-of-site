@@ -43,7 +43,11 @@ def create_app():
 
     with app.app_context():
         # Cria todas as tabelas no MySQL se não existirem (InnoDB, utf8mb4)
-        db.create_all()
+        # Protegido contra falha de conexão no cold start serverless (Vercel)
+        try:
+            db.create_all()
+        except Exception as init_err:
+            print(f"[backend] Aviso ao inicializar tabelas MySQL no startup: {init_err}")
 
     # =========================================================================
     # ENDPOINTS DE SAÚDE E DIAGNÓSTICO
