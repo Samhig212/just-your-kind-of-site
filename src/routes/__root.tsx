@@ -73,12 +73,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           >
             Ir para Início
           </a>
-          <a
-            href="/pdv"
-            className="inline-flex items-center justify-center rounded-lg border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
-          >
-            Acessar PDV
-          </a>
         </div>
       </div>
     </div>
@@ -130,12 +124,17 @@ function RootComponent() {
   const router = useRouter();
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      router.invalidate();
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
-    });
-    return () => data.subscription.unsubscribe();
+    try {
+      const { data } = supabase.auth.onAuthStateChange((event) => {
+        if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+        router.invalidate();
+        if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+      });
+      return () => data.subscription.unsubscribe();
+    } catch (err) {
+      console.warn("Supabase auth listener indisponível neste ambiente:", err);
+      return undefined;
+    }
   }, [router, queryClient]);
 
   return (
