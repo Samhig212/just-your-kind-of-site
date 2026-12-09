@@ -131,17 +131,8 @@ const productsQueryOptions = queryOptions({
 
 const shippingRatesQueryOptions = queryOptions({
   queryKey: ["shippingRates"],
-  queryFn: async () => {
-    try {
-      const rates = await listShippingRates();
-      if (Array.isArray(rates) && rates.length > 0) return rates;
-    } catch {
-      // Fallback para taxas padrão
-    }
-    return DEFAULT_SHIPPING_RATES;
-  },
-  staleTime: 15000,
-  refetchInterval: 30000,
+  queryFn: async () => DEFAULT_SHIPPING_RATES,
+  staleTime: 60000,
 });
 
 export const Route = createFileRoute("/")({

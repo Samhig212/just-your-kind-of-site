@@ -88,6 +88,7 @@ import { WHATSAPP_PHONE } from "@/lib/cart";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   getProdutos,
+  getVendas,
   createVenda,
   type ClienteBackend,
   type VendaPayload,
@@ -183,10 +184,13 @@ const todaySalesQ = queryOptions({
   queryKey: ["todaySales"],
   queryFn: async () => {
     try {
-      const s = await listTodaySales();
-      return Array.isArray(s) ? s : [];
+      const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+        new Date(),
+      );
+      const localSales = await getVendas(todayStr);
+      return Array.isArray(localSales) ? localSales : [];
     } catch (err) {
-      console.warn("Erro ao carregar vendas de hoje:", err);
+      console.warn("Erro ao carregar vendas locais de hoje:", err);
       return [];
     }
   },
@@ -196,16 +200,8 @@ const todaySalesQ = queryOptions({
 
 const shippingRatesQ = queryOptions({
   queryKey: ["shippingRates"],
-  queryFn: async () => {
-    try {
-      const rates = await listShippingRates();
-      return Array.isArray(rates) && rates.length > 0 ? rates : DEFAULT_SHIPPING_RATES;
-    } catch (err) {
-      console.warn("Erro ao carregar taxas de frete:", err);
-      return DEFAULT_SHIPPING_RATES;
-    }
-  },
-  staleTime: 15000,
+  queryFn: async () => DEFAULT_SHIPPING_RATES,
+  staleTime: 60000,
 });
 
 export const Route = createFileRoute("/_authenticated/pdv")({

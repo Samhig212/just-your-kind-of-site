@@ -53,28 +53,48 @@ function AuthPage() {
     setLoading(true);
     setError(null);
 
-    const { data, error: err } = await supabase.auth.signInWithPassword({ email, password });
-    if (err || !data.user) {
+    // Login local offline (modo 100% front-end na Vercel)
+    if (
+      email.trim().toLowerCase() === "admin@willianadega.com" &&
+      password === "Adega@2026"
+    ) {
+      try {
+        window.localStorage.setItem("adega_admin_local_session", "1");
+      } catch {
+        // Ignore storage errors
+      }
+      setLoading(false);
+      navigate({ to: "/pdv", replace: true });
+      return;
+    }
+
+    try {
+      const { data, error: err } = await supabase.auth.signInWithPassword({ email, password });
+      if (err || !data.user) {
+        setLoading(false);
+        setError("E-mail ou senha incorretos.");
+        return;
+      }
+
+      // REGRA DE SEGURANÇA MÁXIMA: Apenas role 'admin' pode acessar o PDV
+      const { data: isAdmin, error: roleErr } = await supabase.rpc("has_role", {
+        _user_id: data.user.id,
+        _role: "admin",
+      });
+
+      if (roleErr || !isAdmin) {
+        await supabase.auth.signOut();
+        setLoading(false);
+        setError("Acesso negado. Apenas o administrador da Adega tem autorização para entrar no PDV.");
+        return;
+      }
+
+      setLoading(false);
+      navigate({ to: "/pdv", replace: true });
+    } catch {
       setLoading(false);
       setError("E-mail ou senha incorretos.");
-      return;
     }
-
-    // REGRA DE SEGURANÇA MÁXIMA: Apenas role 'admin' pode acessar o PDV
-    const { data: isAdmin, error: roleErr } = await supabase.rpc("has_role", {
-      _user_id: data.user.id,
-      _role: "admin",
-    });
-
-    if (roleErr || !isAdmin) {
-      await supabase.auth.signOut();
-      setLoading(false);
-      setError("Acesso negado. Apenas o administrador da Adega tem autorização para entrar no PDV.");
-      return;
-    }
-
-    setLoading(false);
-    navigate({ to: "/pdv", replace: true });
   };
 
   return (

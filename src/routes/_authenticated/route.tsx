@@ -3,9 +3,21 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
+const LOCAL_ADMIN_KEY = "adega_admin_local_session";
+
+function hasLocalAdminSession(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(LOCAL_ADMIN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
+    if (hasLocalAdminSession()) return;
     try {
       const { data, error: userError } = await supabase.auth.getUser();
       if (userError || !data?.user) {
@@ -72,6 +84,13 @@ function AuthenticatedGuardLayout() {
     let active = true;
 
     async function verifyAdminAccess() {
+      if (hasLocalAdminSession()) {
+        if (active) {
+          setAuthorized(true);
+          setChecking(false);
+        }
+        return;
+      }
       try {
         const { data: { user }, error: userError } = await supabase.auth.getUser();
         if (userError || !user) {

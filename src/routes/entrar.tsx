@@ -59,53 +59,38 @@ import {
 } from "@/lib/cart";
 import { generatePixPayload, getPixQrCodeUrl } from "@/lib/pix";
 import { FALLBACK_CATALOG_PRODUCTS } from "@/lib/fallback-catalog";
-import { getProductPhoto } from "@/lib/product-photos";
+import { getProdutos, createVenda } from "@/services/api";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
   queryFn: async () => {
     try {
-      const serverProducts = await listProducts();
-      if (Array.isArray(serverProducts) && serverProducts.length > 0) return serverProducts;
-    } catch {
-      // Fallback para cliente Supabase direto
-    }
-    try {
-      const { data } = await supabase
-        .from("products")
-        .select("id, name, description, price, category, sort_order, image_path, stock_quantity")
-        .eq("active", true)
-        .neq("category", "__FRETE__")
-        .order("sort_order");
-      if (Array.isArray(data) && data.length > 0) {
-        return data.map((p) => ({
-          ...p,
-          stock_quantity: p.stock_quantity ?? 100,
-          image_url: getProductPhoto({ name: p.name, description: p.description, image_url: null }),
+      const localProducts = await getProdutos();
+      if (Array.isArray(localProducts) && localProducts.length > 0) {
+        return localProducts.map((p) => ({
+          id: String(p.id),
+          name: p.nome || p.name || "",
+          description: p.descricao || p.description || "",
+          price: Number(p.preco_venda ?? p.price ?? 0),
+          category: p.categoria || p.category || "Geral",
+          sort_order: Number(p.id) || 0,
+          image_path: null,
+          image_url: p.imagem_url || p.image_url || null,
+          stock_quantity: Number(p.estoque_atual ?? p.stock_quantity ?? 50),
         }));
       }
     } catch {
-      // Fallback para catálogo local
+      // Fallback para catálogo embutido
     }
     return FALLBACK_CATALOG_PRODUCTS;
   },
   staleTime: 30000,
-  refetchInterval: 60000,
 });
 
 const shippingRatesQueryOptions = queryOptions({
   queryKey: ["shippingRates"],
-  queryFn: async () => {
-    try {
-      const rates = await listShippingRates();
-      if (Array.isArray(rates) && rates.length > 0) return rates;
-    } catch {
-      // Fallback para taxas padrão
-    }
-    return DEFAULT_SHIPPING_RATES;
-  },
-  staleTime: 15000,
-  refetchInterval: 30000,
+  queryFn: async () => DEFAULT_SHIPPING_RATES,
+  staleTime: 60000,
 });
 
 export const Route = createFileRoute("/entrar")({
@@ -566,31 +551,24 @@ function EntrarPage() {
         orderItems.push({ productId: selectedRate.id, quantity: 1 });
       }
 
-      let order: { id: string; total: number };
-      const allValidUuids = orderItems.every((i) =>
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(i.productId),
-      );
-      try {
-        if (!allValidUuids) {
-          throw new Error("fallback-local");
-        }
-        order = await submitOrderFn({
-          data: {
-            requestKey: key,
-            items: orderItems,
-            paymentMethod: selectedPayment,
-            delivery,
-          },
-        });
-      } catch (serverErr) {
-        if (serverErr instanceof Error && serverErr.message.includes("Estoque insuficiente")) {
-          throw serverErr;
-        }
-        order = {
-          id: key,
-          total: orderTotal,
-        };
-      }
+      // Registra o pedido no histórico local (localStorage) com baixa automática de estoque
+      const deliveryFee = profile.mode === "entrega" && selectedRate ? selectedRate.price : 0;
+      const localSale = await createVenda({
+        tipo_venda: "site_retirada",
+        forma_pagamento: selectedPayment.toLowerCase(),
+        subtotal,
+        taxa_entrega: deliveryFee,
+        total: orderTotal,
+        itens: cartItems.map((i) => ({
+          produto_id: Number(i.id) || 0,
+          quantidade: i.qty,
+          preco_unitario: i.price,
+        })),
+      });
+      const order: { id: string; total: number } = {
+        id: `SITE${String(localSale.venda_id).padStart(4, "0")}`,
+        total: localSale.valor_total,
+      };
 
       const orderCode = order.id.slice(0, 8).toUpperCase();
       const pixPayload = generatePixPayload({
