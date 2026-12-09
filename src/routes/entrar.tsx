@@ -1061,40 +1061,6 @@ function EntrarPage() {
 
                   {authMode === "account" ? (
                     <div className="mt-5 space-y-4">
-                      {/* Botões Sociais: Google, Facebook, Apple */}
-                      <div className="flex items-center justify-center gap-2.5 sm:gap-3">
-                        <button
-                          type="button"
-                          onClick={() => handleOAuthAuth("google")}
-                          title="Entrar com Google"
-                          className="flex flex-1 items-center justify-center gap-2 h-12 rounded-xl border border-border/80 bg-secondary/70 hover:bg-secondary hover:border-primary/60 font-bold text-xs transition"
-                        >
-                          <GoogleIcon /> <span>Google</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOAuthAuth("facebook")}
-                          title="Entrar com Facebook"
-                          className="flex flex-1 items-center justify-center gap-2 h-12 rounded-xl border border-border/80 bg-secondary/70 hover:bg-secondary hover:border-primary/60 font-bold text-xs transition"
-                        >
-                          <FacebookIcon /> <span>Facebook</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOAuthAuth("apple")}
-                          title="Entrar com Apple"
-                          className="flex flex-1 items-center justify-center gap-2 h-12 rounded-xl border border-border/80 bg-secondary/70 hover:bg-secondary hover:border-primary/60 font-bold text-xs transition"
-                        >
-                          <AppleIcon /> <span>Apple</span>
-                        </button>
-                      </div>
-
-                      <div className="relative my-2 flex items-center justify-center text-xs text-muted-foreground">
-                        <span className="h-px flex-1 bg-border" />
-                        <span className="px-3 bg-card font-semibold uppercase">ou com e-mail</span>
-                        <span className="h-px flex-1 bg-border" />
-                      </div>
-
                       {/* Alternador Entrar vs Criar Conta */}
                       <div className="grid grid-cols-2 rounded-lg border bg-background p-1 text-xs font-bold">
                         <button

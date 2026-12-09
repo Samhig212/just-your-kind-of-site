@@ -253,54 +253,13 @@ export function AuthGateModal({
         {/* ============================================================ */}
         {step === "choose" ? (
           <div>
-            <div className="text-center pt-2">
+            <div className="text-center pt-2 mb-6">
               <h2 className="font-display text-xl font-extrabold text-foreground sm:text-2xl leading-snug">
-                Para continuar, entre na sua conta
+                Para continuar, entre ou crie sua conta
               </h2>
-              <p className="mt-2 text-sm text-muted-foreground">Como deseja continuar?</p>
-            </div>
-
-            {/* Linha de botões sociais: Google, Facebook, Apple */}
-            <div className="mt-6 flex items-center justify-center gap-4">
-              {/* Google */}
-              <button
-                type="button"
-                onClick={() => handleOAuthLogin("google")}
-                aria-label="Entrar com Google"
-                title="Entrar com Google"
-                className="grid h-14 w-16 place-items-center rounded-2xl border border-border/80 bg-secondary/70 shadow-sm transition-all duration-200 hover:border-primary/80 hover:bg-secondary hover:scale-105 active:scale-95"
-              >
-                <GoogleIcon />
-              </button>
-
-              {/* Facebook */}
-              <button
-                type="button"
-                onClick={() => handleOAuthLogin("facebook")}
-                aria-label="Entrar com Facebook"
-                title="Entrar com Facebook"
-                className="grid h-14 w-16 place-items-center rounded-2xl border border-border/80 bg-secondary/70 shadow-sm transition-all duration-200 hover:border-primary/80 hover:bg-secondary hover:scale-105 active:scale-95"
-              >
-                <FacebookIcon />
-              </button>
-
-              {/* Apple */}
-              <button
-                type="button"
-                onClick={() => handleOAuthLogin("apple")}
-                aria-label="Entrar com Apple"
-                title="Entrar com Apple"
-                className="grid h-14 w-16 place-items-center rounded-2xl border border-border/80 bg-secondary/70 shadow-sm transition-all duration-200 hover:border-primary/80 hover:bg-secondary hover:scale-105 active:scale-95"
-              >
-                <AppleIcon />
-              </button>
-            </div>
-
-            {/* Linha Divisória com "OU" */}
-            <div className="my-6 flex items-center gap-3">
-              <div className="h-px flex-1 bg-border/80" />
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">OU</span>
-              <div className="h-px flex-1 bg-border/80" />
+              <p className="mt-2 text-sm text-muted-foreground">
+                Use seu e-mail e senha para salvar seus dados de entrega.
+              </p>
             </div>
 
             {/* Formulário com Input E-mail e Botão Continuar */}
