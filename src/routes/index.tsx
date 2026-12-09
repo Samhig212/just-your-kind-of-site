@@ -74,6 +74,8 @@ import { ElectricLogoStorm } from "@/components/electric-logo-storm";
 import { BentoGrid } from "@/components/bento-grid";
 import { getSitePromotions } from "@/lib/promotions";
 import { getProdutos } from "@/services/api";
+import { FALLBACK_CATALOG_PRODUCTS } from "@/lib/fallback-catalog";
+import { getProductPhoto } from "@/lib/product-photos";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
@@ -96,7 +98,32 @@ const productsQueryOptions = queryOptions({
     } catch {
       // Fallback caso o servidor Flask local não esteja em execução
     }
-    return listProducts();
+    try {
+      const serverProducts = await listProducts();
+      if (Array.isArray(serverProducts) && serverProducts.length > 0) {
+        return serverProducts;
+      }
+    } catch {
+      // Fallback caso a função de servidor não esteja disponível (ex: Vercel sem env server-side)
+    }
+    try {
+      const { data } = await supabase
+        .from("products")
+        .select("id, name, description, price, category, sort_order, image_path, stock_quantity")
+        .eq("active", true)
+        .neq("category", "__FRETE__")
+        .order("sort_order");
+      if (Array.isArray(data) && data.length > 0) {
+        return data.map((p) => ({
+          ...p,
+          stock_quantity: p.stock_quantity ?? 100,
+          image_url: getProductPhoto({ name: p.name, description: p.description, image_url: null }),
+        }));
+      }
+    } catch {
+      // Fallback final para catálogo local embutido
+    }
+    return FALLBACK_CATALOG_PRODUCTS;
   },
   staleTime: 30000,
   refetchInterval: 60000,
@@ -104,7 +131,15 @@ const productsQueryOptions = queryOptions({
 
 const shippingRatesQueryOptions = queryOptions({
   queryKey: ["shippingRates"],
-  queryFn: () => listShippingRates(),
+  queryFn: async () => {
+    try {
+      const rates = await listShippingRates();
+      if (Array.isArray(rates) && rates.length > 0) return rates;
+    } catch {
+      // Fallback para taxas padrão
+    }
+    return DEFAULT_SHIPPING_RATES;
+  },
   staleTime: 15000,
   refetchInterval: 30000,
 });
@@ -127,7 +162,6 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(productsQueryOptions),
   component: Index,
 });
 

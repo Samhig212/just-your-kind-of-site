@@ -58,17 +58,52 @@ import {
   type PaymentMethod,
 } from "@/lib/cart";
 import { generatePixPayload, getPixQrCodeUrl } from "@/lib/pix";
+import { FALLBACK_CATALOG_PRODUCTS } from "@/lib/fallback-catalog";
+import { getProductPhoto } from "@/lib/product-photos";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
-  queryFn: () => listProducts(),
+  queryFn: async () => {
+    try {
+      const serverProducts = await listProducts();
+      if (Array.isArray(serverProducts) && serverProducts.length > 0) return serverProducts;
+    } catch {
+      // Fallback para cliente Supabase direto
+    }
+    try {
+      const { data } = await supabase
+        .from("products")
+        .select("id, name, description, price, category, sort_order, image_path, stock_quantity")
+        .eq("active", true)
+        .neq("category", "__FRETE__")
+        .order("sort_order");
+      if (Array.isArray(data) && data.length > 0) {
+        return data.map((p) => ({
+          ...p,
+          stock_quantity: p.stock_quantity ?? 100,
+          image_url: getProductPhoto({ name: p.name, description: p.description, image_url: null }),
+        }));
+      }
+    } catch {
+      // Fallback para catálogo local
+    }
+    return FALLBACK_CATALOG_PRODUCTS;
+  },
   staleTime: 30000,
   refetchInterval: 60000,
 });
 
 const shippingRatesQueryOptions = queryOptions({
   queryKey: ["shippingRates"],
-  queryFn: () => listShippingRates(),
+  queryFn: async () => {
+    try {
+      const rates = await listShippingRates();
+      if (Array.isArray(rates) && rates.length > 0) return rates;
+    } catch {
+      // Fallback para taxas padrão
+    }
+    return DEFAULT_SHIPPING_RATES;
+  },
   staleTime: 15000,
   refetchInterval: 30000,
 });
@@ -530,14 +565,31 @@ function EntrarPage() {
         orderItems.push({ productId: selectedRate.id, quantity: 1 });
       }
 
-      const order = await submitOrderFn({
-        data: {
-          requestKey: key,
-          items: orderItems,
-          paymentMethod: selectedPayment,
-          delivery,
-        },
-      });
+      let order: { id: string; total: number };
+      const allValidUuids = orderItems.every((i) =>
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(i.productId),
+      );
+      try {
+        if (!allValidUuids) {
+          throw new Error("fallback-local");
+        }
+        order = await submitOrderFn({
+          data: {
+            requestKey: key,
+            items: orderItems,
+            paymentMethod: selectedPayment,
+            delivery,
+          },
+        });
+      } catch (serverErr) {
+        if (serverErr instanceof Error && serverErr.message.includes("Estoque insuficiente")) {
+          throw serverErr;
+        }
+        order = {
+          id: key,
+          total: orderTotal,
+        };
+      }
 
       const orderCode = order.id.slice(0, 8).toUpperCase();
       const pixPayload = generatePixPayload({

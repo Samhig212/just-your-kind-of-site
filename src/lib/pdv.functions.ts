@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { FALLBACK_CATALOG_PRODUCTS } from "./fallback-catalog";
 
 type ProductRow = Pick<
   Database["public"]["Tables"]["products"]["Row"],
@@ -11,33 +12,41 @@ type ProductRow = Pick<
 
 // ---- Public: active products for the site menu and the PDV ----
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
-  const supabasePublic = createClient<Database>(process.env["SUPABASE_URL"]!, key, {
-    auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
-    // Opaque sb_ keys aren't JWTs; send only apikey, not the default Authorization bearer.
-    global: {
-      fetch: (input, init) => {
-        const h = new Headers(init?.headers);
-        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`)
-          h.delete("Authorization");
-        h.set("apikey", key);
-        return fetch(input, { ...init, headers: h });
+  const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) {
+    return FALLBACK_CATALOG_PRODUCTS;
+  }
+  try {
+    const supabasePublic = createClient<Database>(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
+      // Opaque sb_ keys aren't JWTs; send only apikey, not the default Authorization bearer.
+      global: {
+        fetch: (input, init) => {
+          const h = new Headers(init?.headers);
+          if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`)
+            h.delete("Authorization");
+          h.set("apikey", key);
+          return fetch(input, { ...init, headers: h });
+        },
       },
-    },
-  });
-  const { data, error } = await supabasePublic
-    .from("products")
-    .select("id, name, description, price, category, sort_order, image_path, stock_quantity")
-    .eq("active", true)
-    .neq("category", "__FRETE__")
-    .order("sort_order");
-  if (error) throw new Error("Não foi possível carregar os produtos.");
-  const { productImageUrls } = await import("./store.server");
-  const mapped = (data ?? []).map((p) => ({
-    ...p,
-    stock_quantity: p.stock_quantity ?? 100,
-  }));
-  return productImageUrls(mapped as ProductRow[]);
+    });
+    const { data, error } = await supabasePublic
+      .from("products")
+      .select("id, name, description, price, category, sort_order, image_path, stock_quantity")
+      .eq("active", true)
+      .neq("category", "__FRETE__")
+      .order("sort_order");
+    if (error || !data || data.length === 0) return FALLBACK_CATALOG_PRODUCTS;
+    const { productImageUrls } = await import("./store.server");
+    const mapped = data.map((p) => ({
+      ...p,
+      stock_quantity: p.stock_quantity ?? 100,
+    }));
+    return productImageUrls(mapped as ProductRow[]);
+  } catch {
+    return FALLBACK_CATALOG_PRODUCTS;
+  }
 });
 
 export type ShippingRate = {
@@ -56,34 +65,42 @@ export const DEFAULT_SHIPPING_RATES: ShippingRate[] = [
 
 // ---- Public: shipping rates by region ----
 export const listShippingRates = createServerFn({ method: "GET" }).handler(async () => {
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
-  const supabasePublic = createClient<Database>(process.env["SUPABASE_URL"]!, key, {
-    auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
-    global: {
-      fetch: (input, init) => {
-        const h = new Headers(init?.headers);
-        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`)
-          h.delete("Authorization");
-        h.set("apikey", key);
-        return fetch(input, { ...init, headers: h });
-      },
-    },
-  });
-  const { data, error } = await supabasePublic
-    .from("products")
-    .select("id, name, price, sort_order")
-    .eq("active", true)
-    .eq("category", "__FRETE__")
-    .order("sort_order");
-  if (error || !data || data.length === 0) {
+  const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) {
     return DEFAULT_SHIPPING_RATES;
   }
-  return data.map((r) => ({
-    id: r.id,
-    name: r.name,
-    price: Number(r.price),
-    sort_order: r.sort_order,
-  }));
+  try {
+    const supabasePublic = createClient<Database>(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
+      global: {
+        fetch: (input, init) => {
+          const h = new Headers(init?.headers);
+          if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`)
+            h.delete("Authorization");
+          h.set("apikey", key);
+          return fetch(input, { ...init, headers: h });
+        },
+      },
+    });
+    const { data, error } = await supabasePublic
+      .from("products")
+      .select("id, name, price, sort_order")
+      .eq("active", true)
+      .eq("category", "__FRETE__")
+      .order("sort_order");
+    if (error || !data || data.length === 0) {
+      return DEFAULT_SHIPPING_RATES;
+    }
+    return data.map((r) => ({
+      id: r.id,
+      name: r.name,
+      price: Number(r.price),
+      sort_order: r.sort_order,
+    }));
+  } catch {
+    return DEFAULT_SHIPPING_RATES;
+  }
 });
 
 export const saveShippingRates = createServerFn({ method: "POST" })
