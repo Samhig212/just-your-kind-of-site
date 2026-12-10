@@ -3,18 +3,36 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 const metaEnv = (import.meta.env ?? {}) as Record<string, string | undefined>;
 const procEnv = typeof process !== "undefined" ? process.env : {};
 
-const SUPABASE_URL =
-  metaEnv["VITE_SUPABASE_URL"] ||
-  procEnv["VITE_SUPABASE_URL"] ||
-  procEnv["SUPABASE_URL"] ||
-  "";
+function sanitizeUrl(raw: string): string {
+  const cleaned = raw.trim().replace(/^["']|["']$/g, "").trim();
+  if (!cleaned) return "";
+  const withProto = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+  try {
+    new URL(withProto);
+    return withProto;
+  } catch {
+    return "";
+  }
+}
 
-const SUPABASE_ANON_KEY =
+function sanitizeKey(raw: string): string {
+  return raw.trim().replace(/^["']|["']$/g, "").trim();
+}
+
+const SUPABASE_URL = sanitizeUrl(
+  metaEnv["VITE_SUPABASE_URL"] ||
+    procEnv["VITE_SUPABASE_URL"] ||
+    procEnv["SUPABASE_URL"] ||
+    "",
+);
+
+const SUPABASE_ANON_KEY = sanitizeKey(
   metaEnv["VITE_SUPABASE_ANON_KEY"] ||
-  metaEnv["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
-  procEnv["VITE_SUPABASE_ANON_KEY"] ||
-  procEnv["SUPABASE_PUBLISHABLE_KEY"] ||
-  "";
+    metaEnv["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+    procEnv["VITE_SUPABASE_ANON_KEY"] ||
+    procEnv["SUPABASE_PUBLISHABLE_KEY"] ||
+    "",
+);
 
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 

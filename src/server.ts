@@ -52,7 +52,8 @@ export default {
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
+      const msg = error instanceof Error ? error.message : String(error);
+      return new Response(`${renderErrorPage()}\n<!-- ssr-diag: ${msg.replace(/-->/g, "")} -->`, {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },
       });
