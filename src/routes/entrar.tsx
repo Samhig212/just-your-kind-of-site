@@ -59,7 +59,7 @@ import {
 } from "@/lib/cart";
 import { generatePixPayload, getPixQrCodeUrl } from "@/lib/pix";
 import { FALLBACK_CATALOG_PRODUCTS } from "@/lib/fallback-catalog";
-import { getProdutos, createVenda } from "@/services/api";
+import { getProdutos, getTaxasEntrega, criarPedidoSite } from "@/services/api";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products"],
@@ -89,7 +89,22 @@ const productsQueryOptions = queryOptions({
 
 const shippingRatesQueryOptions = queryOptions({
   queryKey: ["shippingRates"],
-  queryFn: async () => DEFAULT_SHIPPING_RATES,
+  queryFn: async () => {
+    try {
+      const taxas = await getTaxasEntrega();
+      if (Array.isArray(taxas) && taxas.length > 0) {
+        return taxas.map((t, idx) => ({
+          id: String(t.id),
+          name: t.regiao,
+          price: t.valor,
+          sort_order: idx + 1,
+        }));
+      }
+    } catch {
+      // Fallback para taxas padrão
+    }
+    return DEFAULT_SHIPPING_RATES;
+  },
   staleTime: 60000,
 });
 
@@ -551,23 +566,31 @@ function EntrarPage() {
         orderItems.push({ productId: selectedRate.id, quantity: 1 });
       }
 
-      // Registra o pedido no histórico local (localStorage) com baixa automática de estoque
-      const deliveryFee = profile.mode === "entrega" && selectedRate ? selectedRate.price : 0;
-      const localSale = await createVenda({
-        tipo_venda: "site_retirada",
-        forma_pagamento: selectedPayment.toLowerCase(),
-        subtotal,
-        taxa_entrega: deliveryFee,
-        total: orderTotal,
+      // Registra o pedido de forma segura via RPC `criar_pedido_site` (SECURITY DEFINER) no Supabase
+      const formaPagamentoRpc: "pix" | "dinheiro" =
+        selectedPayment === "Dinheiro" ? "dinheiro" : "pix";
+      const obsParts: string[] = [];
+      if (delivery.name) obsParts.push(`Cliente: ${delivery.name}`);
+      if (profile.phone) obsParts.push(`WhatsApp: ${profile.phone}`);
+      if (selectedPayment === "Dinheiro" && profile.needsChange && profile.changeFor) {
+        obsParts.push(`Troco para: ${profile.changeFor}`);
+      }
+
+      const rpcRes = await criarPedidoSite({
         itens: cartItems.map((i) => ({
-          produto_id: Number(i.id) || 0,
+          produto_id: Number(i.id),
           quantidade: i.qty,
-          preco_unitario: i.price,
         })),
+        forma_pagamento: formaPagamentoRpc,
+        request_key: key,
+        regiao_entrega: profile.mode === "entrega" ? (selectedRate?.name ?? null) : null,
+        endereco_entrega: profile.mode === "entrega" ? (delivery.address ?? null) : null,
+        observacoes: obsParts.length > 0 ? obsParts.join(" | ") : null,
       });
+
       const order: { id: string; total: number } = {
-        id: `SITE${String(localSale.venda_id).padStart(4, "0")}`,
-        total: localSale.valor_total,
+        id: `SITE${String(rpcRes.venda_id).padStart(4, "0")}`,
+        total: rpcRes.valor_total,
       };
 
       const orderCode = order.id.slice(0, 8).toUpperCase();

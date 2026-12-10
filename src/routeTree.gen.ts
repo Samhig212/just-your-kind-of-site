@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as EntrarRouteImport } from './routes/entrar'
+import { Route as PvdRouteImport } from './routes/pvd'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAjudaIaRouteImport } from './routes/_authenticated/ajuda-ia'
 import { Route as AuthenticatedClientesRouteImport } from './routes/_authenticated/clientes'
@@ -39,6 +40,11 @@ const AuthRoute = AuthRouteImport.update({
 const EntrarRoute = EntrarRouteImport.update({
   id: '/entrar',
   path: '/entrar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PvdRoute = PvdRouteImport.update({
+  id: '/pvd',
+  path: '/pvd',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/entrar': typeof EntrarRoute
+  '/pvd': typeof PvdRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ajuda-ia': typeof AuthenticatedAjudaIaRoute
   '/clientes': typeof AuthenticatedClientesRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/entrar': typeof EntrarRoute
+  '/pvd': typeof PvdRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ajuda-ia': typeof AuthenticatedAjudaIaRoute
   '/clientes': typeof AuthenticatedClientesRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/entrar': typeof EntrarRoute
+  '/pvd': typeof PvdRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/ajuda-ia': typeof AuthenticatedAjudaIaRoute
   '/_authenticated/clientes': typeof AuthenticatedClientesRoute
@@ -130,6 +139,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/entrar'
+    | '/pvd'
     | '/admin'
     | '/ajuda-ia'
     | '/clientes'
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/entrar'
+    | '/pvd'
     | '/admin'
     | '/ajuda-ia'
     | '/clientes'
@@ -157,6 +168,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/entrar'
+    | '/pvd'
     | '/_authenticated/admin'
     | '/_authenticated/ajuda-ia'
     | '/_authenticated/clientes'
@@ -172,6 +184,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   EntrarRoute: typeof EntrarRoute
+  PvdRoute: typeof PvdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -202,6 +215,13 @@ declare module '@tanstack/react-router' {
       path: '/entrar'
       fullPath: '/entrar'
       preLoaderRoute: typeof EntrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pvd': {
+      id: '/pvd'
+      path: '/pvd'
+      fullPath: '/pvd'
+      preLoaderRoute: typeof PvdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -293,6 +313,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   EntrarRoute: EntrarRoute,
+  PvdRoute: PvdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

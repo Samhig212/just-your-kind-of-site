@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Lock, ArrowLeft, ShieldAlert } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -53,21 +53,6 @@ function AuthPage() {
     setLoading(true);
     setError(null);
 
-    // Login local offline (modo 100% front-end na Vercel)
-    if (
-      email.trim().toLowerCase() === "admin@willianadega.com" &&
-      password === "Adega@2026"
-    ) {
-      try {
-        window.localStorage.setItem("adega_admin_local_session", "1");
-      } catch {
-        // Ignore storage errors
-      }
-      setLoading(false);
-      navigate({ to: "/pdv", replace: true });
-      return;
-    }
-
     try {
       const { data, error: err } = await supabase.auth.signInWithPassword({ email, password });
       if (err || !data.user) {
@@ -76,13 +61,17 @@ function AuthPage() {
         return;
       }
 
-      // REGRA DE SEGURANÇA MÁXIMA: Apenas role 'admin' pode acessar o PDV
-      const { data: isAdmin, error: roleErr } = await supabase.rpc("has_role", {
-        _user_id: data.user.id,
-        _role: "admin",
-      });
+      // REGRA DE SEGURANÇA MÁXIMA: Apenas role 'admin' em public.user_roles pode acessar o PDV
+      const { data: roleRows, error: roleErr } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", data.user.id)
+        .eq("role", "admin")
+        .limit(1);
 
-      if (roleErr || !isAdmin) {
+      const isAdmin = !roleErr && Array.isArray(roleRows) && roleRows.length > 0;
+
+      if (!isAdmin) {
         await supabase.auth.signOut();
         setLoading(false);
         setError("Acesso negado. Apenas o administrador da Adega tem autorização para entrar no PDV.");
@@ -93,7 +82,7 @@ function AuthPage() {
       navigate({ to: "/pdv", replace: true });
     } catch {
       setLoading(false);
-      setError("E-mail ou senha incorretos.");
+      setError("Não foi possível conectar ao servidor de autenticação. Verifique sua conexão.");
     }
   };
 

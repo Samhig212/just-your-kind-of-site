@@ -1,36 +1,30 @@
 import { createFileRoute, Outlet, redirect, useNavigate, isRedirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/supabase";
 
-const LOCAL_ADMIN_KEY = "adega_admin_local_session";
-
-function hasLocalAdminSession(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(LOCAL_ADMIN_KEY) === "1";
-  } catch {
-    return false;
-  }
+async function checkIsAdminUser(userId: string): Promise<boolean> {
+  const { data: roleRows, error } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "admin")
+    .limit(1);
+  return !error && Array.isArray(roleRows) && roleRows.length > 0;
 }
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
-    if (hasLocalAdminSession()) return;
     try {
       const { data, error: userError } = await supabase.auth.getUser();
       if (userError || !data?.user) {
         throw redirect({ to: "/auth" });
       }
 
-      // Apenas a adega (role 'admin') pode ter acesso ao PDV e módulos administrativos
-      const { data: isAdmin, error: roleError } = await supabase.rpc("has_role", {
-        _user_id: data.user.id,
-        _role: "admin",
-      });
-
-      if (roleError || !isAdmin) {
+      // Apenas a adega (role 'admin' em public.user_roles) pode ter acesso ao PDV
+      const isAdmin = await checkIsAdminUser(data.user.id);
+      if (!isAdmin) {
         throw redirect({ to: "/auth" });
       }
     } catch (err: any) {
@@ -84,13 +78,6 @@ function AuthenticatedGuardLayout() {
     let active = true;
 
     async function verifyAdminAccess() {
-      if (hasLocalAdminSession()) {
-        if (active) {
-          setAuthorized(true);
-          setChecking(false);
-        }
-        return;
-      }
       try {
         const { data: { user }, error: userError } = await supabase.auth.getUser();
         if (userError || !user) {
@@ -100,12 +87,8 @@ function AuthenticatedGuardLayout() {
           return;
         }
 
-        const { data: isAdmin, error: roleError } = await supabase.rpc("has_role", {
-          _user_id: user.id,
-          _role: "admin",
-        });
-
-        if (roleError || !isAdmin) {
+        const isAdmin = await checkIsAdminUser(user.id);
+        if (!isAdmin) {
           if (active) {
             toast.error("Acesso restrito: Apenas a adega tem permissão para acessar o PDV e painel administrativo.");
             await supabase.auth.signOut();
@@ -130,7 +113,6 @@ function AuthenticatedGuardLayout() {
     let subscription: { unsubscribe: () => void } | null = null;
     try {
       const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
-        if (hasLocalAdminSession()) return;
         if (event === "SIGNED_OUT" || !session) {
           if (active) {
             navigate({ to: "/auth", replace: true });
@@ -139,7 +121,7 @@ function AuthenticatedGuardLayout() {
       });
       subscription = data.subscription;
     } catch {
-      // Modo offline sem listener Supabase
+      // Ignora erro ao registrar listener
     }
 
     return () => {

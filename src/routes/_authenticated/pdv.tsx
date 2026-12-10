@@ -89,6 +89,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import {
   getProdutos,
   getVendas,
+  getTaxasEntrega,
   createVenda,
   type ClienteBackend,
   type VendaPayload,
@@ -200,7 +201,22 @@ const todaySalesQ = queryOptions({
 
 const shippingRatesQ = queryOptions({
   queryKey: ["shippingRates"],
-  queryFn: async () => DEFAULT_SHIPPING_RATES,
+  queryFn: async () => {
+    try {
+      const taxas = await getTaxasEntrega();
+      if (Array.isArray(taxas) && taxas.length > 0) {
+        return taxas.map((t, idx) => ({
+          id: String(t.id),
+          name: t.regiao,
+          price: t.valor,
+          sort_order: idx + 1,
+        }));
+      }
+    } catch {
+      // Fallback para taxas padrão
+    }
+    return DEFAULT_SHIPPING_RATES;
+  },
   staleTime: 60000,
 });
 

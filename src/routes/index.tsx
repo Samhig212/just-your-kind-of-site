@@ -73,7 +73,7 @@ import { FloatingSocialButtons } from "@/components/floating-social-buttons";
 import { ElectricLogoStorm } from "@/components/electric-logo-storm";
 import { BentoGrid } from "@/components/bento-grid";
 import { getSitePromotions } from "@/lib/promotions";
-import { getProdutos } from "@/services/api";
+import { getProdutos, getTaxasEntrega } from "@/services/api";
 import { FALLBACK_CATALOG_PRODUCTS } from "@/lib/fallback-catalog";
 import { getProductPhoto } from "@/lib/product-photos";
 
@@ -131,7 +131,22 @@ const productsQueryOptions = queryOptions({
 
 const shippingRatesQueryOptions = queryOptions({
   queryKey: ["shippingRates"],
-  queryFn: async () => DEFAULT_SHIPPING_RATES,
+  queryFn: async () => {
+    try {
+      const taxas = await getTaxasEntrega();
+      if (Array.isArray(taxas) && taxas.length > 0) {
+        return taxas.map((t, idx) => ({
+          id: String(t.id),
+          name: t.regiao,
+          price: t.valor,
+          sort_order: idx + 1,
+        }));
+      }
+    } catch {
+      // Fallback para taxas padrão se o banco ainda estiver vazio
+    }
+    return DEFAULT_SHIPPING_RATES;
+  },
   staleTime: 60000,
 });
 
