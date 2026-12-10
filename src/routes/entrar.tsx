@@ -205,9 +205,9 @@ function EntrarPage() {
   });
   const [currentStep, setCurrentStep] = useState(0);
 
-  // Auth state
+  // Auth state — inicia em Identificação Rápida (Nome + WhatsApp) para o cliente finalizar sem atrito
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [authMode, setAuthMode] = useState<"quick" | "account">("account");
+  const [authMode, setAuthMode] = useState<"quick" | "account">("quick");
   const [accountSubmode, setAccountSubmode] = useState<"choose" | "form">("form");
   const [signup, setSignup] = useState(false);
   const [loginName, setLoginName] = useState("");

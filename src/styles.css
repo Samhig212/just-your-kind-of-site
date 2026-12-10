@@ -112,9 +112,17 @@
     background-attachment: fixed;
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    overflow-x: hidden;
+    overflow-x: clip;
+    max-width: 100vw;
+    overscroll-behavior-x: none;
+    touch-action: pan-y;
     -webkit-font-smoothing: antialiased;
     transition: background-color 0.25s ease, color 0.25s ease;
+  }
+  html {
+    overflow-x: clip;
+    max-width: 100vw;
+    overscroll-behavior-x: none;
   }
   html.light body,
   .light body {

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { X, ArrowLeft, Mail, Lock, User, Phone, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/supabase";
 import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import {
