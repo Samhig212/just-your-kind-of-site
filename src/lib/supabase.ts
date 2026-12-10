@@ -18,7 +18,9 @@ const SUPABASE_ANON_KEY =
 
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
-if (!isSupabaseConfigured && typeof window !== "undefined") {
+const isBrowser = typeof window !== "undefined";
+
+if (!isSupabaseConfigured && isBrowser) {
   console.warn(
     "[Adega Elétrica] Variáveis VITE_SUPABASE_URL e/ou VITE_SUPABASE_ANON_KEY não configuradas. Verifique seu arquivo .env ou as Environment Variables na Vercel.",
   );
@@ -29,9 +31,9 @@ export const supabase: SupabaseClient = createClient(
   SUPABASE_ANON_KEY || "placeholder-anon-key",
   {
     auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
+      persistSession: isBrowser,
+      autoRefreshToken: isBrowser,
+      detectSessionInUrl: isBrowser,
     },
   },
 );
