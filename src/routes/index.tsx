@@ -774,18 +774,18 @@ function Index() {
       to="/"
       onClick={scrollToTop}
       title="Voltar ao topo do site"
-      className="group flex shrink-0 items-center gap-3 transition hover:opacity-95"
+      className="group flex min-w-0 items-center gap-2 sm:gap-3 transition hover:opacity-95"
     >
-      <div className="relative">
-        <span className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl border-2 border-[#facc15] bg-gradient-to-br from-[#1c2230] to-[#0a0c10] font-display text-lg sm:text-xl font-black text-[#facc15] shadow-[0_0_20px_rgba(250,204,21,0.35)] transition-transform duration-300 group-hover:scale-105">
+      <div className="relative shrink-0">
+        <span className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl border-2 border-[#facc15] bg-gradient-to-br from-[#1c2230] to-[#0a0c10] font-display text-base sm:text-xl font-black text-[#facc15] shadow-[0_0_20px_rgba(250,204,21,0.35)] transition-transform duration-300 group-hover:scale-105">
           W
         </span>
-        <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-[#facc15] text-[9px] text-[#090b10] font-black">
+        <span className="absolute -bottom-1 -right-1 grid h-3.5 w-3.5 sm:h-4 sm:w-4 place-items-center rounded-full bg-[#facc15] text-[8px] sm:text-[9px] text-[#090b10] font-black">
           ⚡
         </span>
       </div>
-      <div className="leading-tight">
-        <span className="block font-display text-sm sm:text-base font-extrabold tracking-tight text-white">
+      <div className="min-w-0 leading-tight">
+        <span className="block truncate font-display text-xs sm:text-base font-extrabold tracking-tight text-white">
           WILLIAN <span className="text-[#facc15]">ADEGA ELÉTRICA</span>
         </span>
       </div>
@@ -793,14 +793,14 @@ function Index() {
   );
 
   const actions = (
-    <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+    <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
       {userEmail ? (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setAccountModalOpen(true)}
             title="Acessar Minha Conta"
-            className="group flex items-center gap-2 rounded-full border border-white/10 bg-[#161a24]/90 py-1 pl-1.5 pr-3 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-[#facc15]/70 hover:bg-[#1f2433]"
+            className="group flex items-center gap-2 rounded-full border border-white/10 bg-[#161a24]/90 p-1 sm:py-1 sm:pl-1.5 sm:pr-3 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-[#facc15]/70 hover:bg-[#1f2433]"
           >
             <div className="hidden text-right leading-tight sm:block">
               <span className="block text-[10px] font-bold uppercase tracking-wider text-[#facc15]">
@@ -812,7 +812,7 @@ function Index() {
             </div>
             <span
               aria-label={`Conta de ${userName || userEmail}`}
-              className="grid h-8 w-8 place-items-center rounded-full border-2 border-[#facc15] bg-[#facc15] font-display text-xs font-black text-[#090b10] shadow-sm transition-transform duration-300 group-hover:scale-105"
+              className="grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-full border-2 border-[#facc15] bg-[#facc15] font-display text-xs font-black text-[#090b10] shadow-sm transition-transform duration-300 group-hover:scale-105"
             >
               {userInitial}
             </span>
@@ -826,7 +826,7 @@ function Index() {
             setOpenCartAfterAuth(false);
             setAuthGateOpen(true);
           }}
-          className="flex items-center gap-2 rounded-full border border-white/10 bg-[#161a24]/90 px-3.5 py-2 text-xs font-bold text-white shadow-sm backdrop-blur-md transition-all duration-300 hover:border-[#facc15]/70 hover:text-[#facc15] sm:text-sm"
+          className="flex items-center gap-2 rounded-full border border-white/10 bg-[#161a24]/90 px-2 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold text-white shadow-sm backdrop-blur-md transition-all duration-300 hover:border-[#facc15]/70 hover:text-[#facc15] sm:text-sm"
         >
           <div className="hidden text-right leading-tight md:block">
             <span className="block text-[10px] text-[#94a3b8]">Olá, bem-vindo(a)</span>
@@ -841,13 +841,13 @@ function Index() {
         type="button"
         aria-label="Abrir carrinho"
         onClick={handleOpenCart}
-        className={`relative flex items-center gap-2 rounded-2xl border px-2.5 sm:px-3.5 h-10 sm:h-11 shadow-sm backdrop-blur-md transition-all duration-300 cursor-pointer ${count > 0
+        className={`relative flex items-center gap-2 rounded-2xl border px-2 sm:px-3.5 h-9 sm:h-11 shadow-sm backdrop-blur-md transition-all duration-300 cursor-pointer ${count > 0
             ? "border-[#facc15]/60 bg-[#facc15]/15 text-[#facc15] hover:bg-[#facc15]/25"
             : "border-white/10 bg-[#161a24]/90 text-white hover:border-[#facc15]/70 hover:text-[#facc15]"
           }`}
       >
         <div className="relative">
-          <ShoppingCart className="h-5 w-5" />
+          <ShoppingCart className="h-4 w-4 sm:h-5 sm:w-5" />
           {count > 0 && (
             <span className="absolute -right-2 -top-2 grid h-4 min-w-[16px] px-1 place-items-center rounded-full bg-[#facc15] text-[10px] font-black text-[#090b10] shadow-[0_0_10px_rgba(250,204,21,0.5)]">
               {count}
@@ -864,9 +864,9 @@ function Index() {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Menu de Navegação"
-          className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl border border-white/10 bg-[#161a24]/90 text-white shadow-sm backdrop-blur-md transition-all duration-300 hover:border-[#facc15]/70 hover:text-[#facc15] hover:scale-105"
+          className="grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-2xl border border-white/10 bg-[#161a24]/90 text-white shadow-sm backdrop-blur-md transition-all duration-300 hover:border-[#facc15]/70 hover:text-[#facc15] hover:scale-105"
         >
-          <MenuIcon className="h-5 w-5" />
+          <MenuIcon className="h-4 w-4 sm:h-5 sm:w-5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"

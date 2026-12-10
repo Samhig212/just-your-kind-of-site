@@ -23,7 +23,7 @@ export function FloatingSocialButtons() {
   const whatsappUrl = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent("Olá! Gostaria de mais informações sobre os produtos da Adega.")}`;
 
   return (
-    <div className="fixed bottom-24 left-3 z-30 flex flex-col gap-2.5 sm:bottom-6 sm:left-5 sm:z-40 sm:gap-3">
+    <div className="fixed bottom-4 left-3 z-30 flex flex-col gap-2.5 sm:bottom-6 sm:left-5 sm:z-40 sm:gap-3">
       {/* Botão Instagram */}
       <a
         href={INSTAGRAM_URL}
