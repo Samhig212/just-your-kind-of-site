@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Lock, ArrowLeft, ShieldAlert } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -53,11 +53,26 @@ function AuthPage() {
     setLoading(true);
     setError(null);
 
+    if (!isSupabaseConfigured) {
+      setLoading(false);
+      setError("Supabase não configurado na Vercel. Salve VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY e faça Redeploy sem cache.");
+      return;
+    }
+
     try {
-      const { data, error: err } = await supabase.auth.signInWithPassword({ email, password });
+      const cleanEmail = email.trim().toLowerCase();
+      const { data, error: err } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
       if (err || !data.user) {
         setLoading(false);
-        setError("E-mail ou senha incorretos.");
+        const rawMsg = err?.message || "";
+        if (rawMsg.toLowerCase().includes("email not confirmed")) {
+          setError("E-mail não confirmado no Supabase. Vá em Authentication > Users e confirme o usuário.");
+        } else {
+          setError("E-mail ou senha incorretos.");
+        }
         return;
       }
 
