@@ -437,14 +437,48 @@ export async function createCliente(payload: {
   email?: string;
   telefone?: string;
   cpf?: string;
-}): Promise<{ mensagem: string; cliente: ClienteBackend }> {
+}): Promise<{ mensagem: string; cliente: ClienteBackend; existing?: boolean }> {
+  const cleanEmail = payload.email?.trim().toLowerCase() || null;
+  const cleanPhone = payload.telefone?.trim() || null;
+  const cleanCpf = payload.cpf?.trim() || null;
+
+  // Reconhece automaticamente se o cliente já possui cadastro por CPF, E-mail ou Telefone
+  const filters: string[] = [];
+  if (cleanCpf) filters.push(`cpf.eq.${cleanCpf}`);
+  if (cleanEmail) filters.push(`email.ilike.${cleanEmail}`);
+  if (cleanPhone) filters.push(`telefone.eq.${cleanPhone}`);
+
+  if (filters.length > 0) {
+    const { data: existingRows } = await supabase
+      .from("clientes")
+      .select("*")
+      .or(filters.join(","))
+      .limit(1);
+
+    if (existingRows && existingRows.length > 0) {
+      const existing = existingRows[0];
+      return {
+        mensagem: "Cliente já cadastrado! Dados recuperados automaticamente.",
+        existing: true,
+        cliente: {
+          id: Number(existing.id),
+          nome: String(existing.nome),
+          email: existing.email ?? null,
+          telefone: existing.telefone ?? null,
+          cpf: existing.cpf ?? null,
+          criado_em: existing.criado_em ?? undefined,
+        },
+      };
+    }
+  }
+
   const { data, error } = await supabase
     .from("clientes")
     .insert({
       nome: payload.nome.trim(),
-      email: payload.email?.trim() || null,
-      telefone: payload.telefone?.trim() || null,
-      cpf: payload.cpf?.trim() || null,
+      email: cleanEmail,
+      telefone: cleanPhone,
+      cpf: cleanCpf,
     })
     .select("*")
     .single();

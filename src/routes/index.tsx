@@ -870,7 +870,8 @@ function Index() {
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
-          className="w-56 rounded-2xl border-white/10 bg-[#10141d]/95 p-2 shadow-2xl backdrop-blur-2xl text-white"
+          sideOffset={8}
+          className="z-[70] max-h-[80vh] w-60 overflow-y-auto rounded-2xl border-white/10 bg-[#10141d]/98 p-2 shadow-2xl backdrop-blur-2xl text-white"
           onCloseAutoFocus={(e) => e.preventDefault()}
         >
           <DropdownMenuItem
@@ -958,7 +959,7 @@ function Index() {
       {/* ============================================================ */}
       {/* 1. HEADER FIXO COM BUSCA INSTANTÂNEA ACESSÍVEL NO TOPO       */}
       {/* ============================================================ */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#07090e]/90 backdrop-blur-2xl transition-all duration-300">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#07090e]/95 backdrop-blur-2xl transition-all duration-300">
         <div className="mx-auto max-w-7xl px-3 py-2.5 sm:px-6 sm:py-3">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             {logo}

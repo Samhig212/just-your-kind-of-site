@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { X, ArrowLeft, Mail, Lock, User, Phone, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
-import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import {
   saveCustomerSession,
@@ -92,36 +91,27 @@ export function AuthGateModal({
   if (!open) return null;
 
   const handleOAuthLogin = async (provider: "google" | "facebook" | "apple") => {
+    const label = provider === "google" ? "Google" : provider === "facebook" ? "Facebook" : "Apple";
     try {
-      if (provider === "facebook") {
-        const fallback = await supabase.auth.signInWithOAuth({
-          provider: "facebook",
-          options: {
-            redirectTo: window.location.origin,
-          },
-        });
-        if (fallback?.error) {
-          toast.error("Não foi possível iniciar com Facebook.");
-        }
-        return;
-      }
-
-      const r = await lovable.auth.signInWithOAuth(provider, {
-        redirect_uri: window.location.origin,
+      setLoading(true);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: window.location.origin,
+        },
       });
-      if (r?.error) {
-        const fallback = await supabase.auth.signInWithOAuth({
-          provider,
-          options: {
-            redirectTo: window.location.origin,
-          },
-        });
-        if (fallback?.error) {
-          toast.error(`Não foi possível iniciar com ${provider}.`);
+      if (error) {
+        const msg = (error.message || "").toLowerCase();
+        if (msg.includes("provider") || msg.includes("enabled") || msg.includes("unsupported")) {
+          toast.info(`Login com ${label} ainda não está ativado. Continue com seu E-mail abaixo!`);
+        } else {
+          toast.error(`Não foi possível entrar com ${label}. Tente continuar com E-mail.`);
         }
       }
     } catch {
-      toast.error(`Erro ao iniciar autenticação com ${provider}.`);
+      toast.info(`Login com ${label} indisponível no momento. Continue com seu E-mail abaixo!`);
+    } finally {
+      setLoading(false);
     }
   };
 

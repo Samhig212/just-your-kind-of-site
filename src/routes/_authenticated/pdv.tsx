@@ -444,23 +444,31 @@ function Pdv() {
     [products],
   );
 
-  const change = (id: string, d: number) => {
+  const change = (id: string | number, d: number) => {
+    const key = String(id);
     setRequestKey(null);
+
+    const product = products.find((p) => String(p.id) === key);
+    const stock = product ? Number(product.stock_quantity ?? (product as any).estoque_atual ?? 100) : 100;
+    const currentQty = Number(cart[key] ?? 0);
+    const nextQty = currentQty + d;
+
+    if (d > 0 && nextQty > stock) {
+      toast.error(`Estoque máximo disponível: ${stock} unidades.`);
+      return;
+    }
+
     setCart((c) => {
-      const product = products.find((p) => p.id === id);
-      const stock = product ? (product.stock_quantity ?? 100) : 100;
-      const currentQty = c[id] ?? 0;
-      const newQty = currentQty + d;
-
-      if (d > 0 && newQty > stock) {
-        toast.error(`Estoque máximo disponível: ${stock} unidades.`);
-        return c;
+      const curr = Number(c[key] ?? 0);
+      const updated = curr + d;
+      if (d > 0 && updated > stock) return c;
+      const nextCart = { ...c };
+      if (updated <= 0) {
+        delete nextCart[key];
+      } else {
+        nextCart[key] = updated;
       }
-
-      const n = { ...c };
-      if (newQty <= 0) delete n[id];
-      else n[id] = newQty;
-      return n;
+      return nextCart;
     });
   };
 
